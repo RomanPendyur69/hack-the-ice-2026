@@ -1,0 +1,102 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Голосовой помощник Drivee</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+    button { padding: 15px 30px; font-size: 16px; margin: 10px; cursor: pointer; }
+    #record { background: #e74c3c; color: white; border: none; border-radius: 50%; width: 100px; height: 100px; }
+    #record.recording { background: #c0392b; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    #status { margin: 20px 0; padding: 10px; background: #f0f0f0; border-radius: 5px; }
+    #response { margin: 20px 0; padding: 15px; background: #e8f5e9; border-radius: 5px; white-space: pre-wrap; }
+    #tokenInput { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <h1>🎙️ Голосовой помощник Drivee</h1>
+  
+  <label>JWT Token:</label>
+  <input type="text" id="tokenInput" placeholder="Вставь токен из /auth/login">
+  
+  <div style="text-align: center;">
+    <button id="record">🎤</button>
+    <p>Нажми и говори</p>
+  </div>
+  
+  <div id="status">Готов к записи</div>
+  <div id="response"></div>
+
+  <script>
+    const recordBtn = document.getElementById('record');
+    const statusDiv = document.getElementById('status');
+    const responseDiv = document.getElementById('response');
+    const tokenInput = document.getElementById('tokenInput');
+    
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    recordBtn.addEventListener('click', async () => {
+      if (!isRecording) {
+        // Начать запись
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+          audioChunks = [];
+          
+          mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+          mediaRecorder.onstop = sendAudio;
+          
+          mediaRecorder.start();
+          isRecording = true;
+          recordBtn.classList.add('recording');
+          statusDiv.textContent = '🔴 Запись... Нажми ещё раз чтобы остановить';
+          responseDiv.textContent = '';
+        } catch (err) {
+          statusDiv.textContent = '❌ Ошибка доступа к микрофону: ' + err.message;
+        }
+      } else {
+        // Остановить запись
+        mediaRecorder.stop();
+        isRecording = false;
+        recordBtn.classList.remove('recording');
+        statusDiv.textContent = '⏳ Отправка на распознавание...';
+      }
+    });
+
+    async function sendAudio() {
+      const token = tokenInput.value.trim();
+      if (!token) {
+        statusDiv.textContent = '❌ Вставь JWT токен';
+        return;
+      }
+
+      const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'voice.webm');
+
+      try {
+        const res = await fetch('http://localhost:3000/assistant/voice', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData,
+        });
+
+        const data = await res.json();
+        
+        if (data.error) {
+          statusDiv.textContent = '❌ ' + data.error;
+        } else {
+          statusDiv.textContent = '✅ Распознано: "' + data.recognizedText + '"';
+          responseDiv.textContent = '🤖 ' + data.response + 
+            (data.actions ? '\n\nДействия:\n' + JSON.stringify(data.actions, null, 2) : '');
+        }
+      } catch (err) {
+        statusDiv.textContent = '❌ Ошибка: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>

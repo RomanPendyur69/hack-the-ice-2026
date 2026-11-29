@@ -1,0 +1,251 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { OrderScorerService } from '../order-scorer/order-scorer.service';
+import { YandexGptService } from './yandex-gpt.service';
+import { SYSTEM_PROMPT } from './prompts/system-prompt';
+import { Tool } from './tools/tool.interface';
+import { createGetNearbyOrdersTool } from './tools/get-nearby-orders.tool';
+import { createAcceptOrderTool } from './tools/accept-order.tool';
+import { createPlaceBidTool } from './tools/place-bid.tool';
+import { createSavePreferenceTool } from './tools/save-preference.tool';
+
+interface Message {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+}
+
+interface ToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+interface ToolResult {
+  tool_call_id: string;
+  tool_name: string;
+  result: any;
+}
+
+@Injectable()
+export class AiAssistantService {
+  private readonly logger = new Logger(AiAssistantService.name);
+  private tools: Tool[];
+
+  constructor(
+    private prisma: PrismaService,
+    private scorer: OrderScorerService,
+    private yandexGpt: YandexGptService,
+  ) {
+    this.tools = [
+      createGetNearbyOrdersTool(prisma, scorer),
+      createAcceptOrderTool(prisma),
+      createPlaceBidTool(prisma),
+      createSavePreferenceTool(prisma),
+    ];
+  }
+
+  async chat(driverId: number, message: string, conversationId?: number) {
+    let conversation = conversationId
+      ? await this.prisma.conversation.findUnique({
+          where: { id: conversationId },
+          include: { messages: { orderBy: { createdAt: 'asc' } } },
+        })
+      : null;
+
+    if (!conversation) {
+      conversation = await this.prisma.conversation.create({
+        data: { userId: driverId, type: 'ai_assistant' },
+        include: { messages: { orderBy: { createdAt: 'asc' } } },
+      });
+    }
+
+    await this.prisma.message.create({
+      data: { conversationId: conversation.id, senderType: 'user', content: message },
+    });
+
+    const messages: Message[] = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      ...conversation.messages.map((m) => ({
+        role: m.senderType as any,
+        content: m.content,
+      })),
+      { role: 'user', content: message },
+    ];
+
+    const response = await this.callLLM(messages);
+
+    if (response.tool_calls && response.tool_calls.length > 0) {
+      const toolResults = await this.executeToolCalls(response.tool_calls, driverId);
+      const finalText = this.generateResponseFromToolResults(toolResults);
+
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          senderType: 'ai',
+          content: finalText,
+          metadata: JSON.parse(JSON.stringify({
+            tool_calls: response.tool_calls,
+            tool_results: toolResults,
+          })),
+        },
+      });
+
+      return {
+        response: finalText,
+        actions: toolResults.map((t) => ({ tool: t.tool_name, result: t.result })),
+        conversationId: conversation.id,
+      };
+    }
+
+    await this.prisma.message.create({
+      data: { conversationId: conversation.id, senderType: 'ai', content: response.content },
+    });
+
+    return { response: response.content, conversationId: conversation.id };
+  }
+
+  private async callLLM(messages: Message[]): Promise<any> {
+    const lastMessage = messages[messages.length - 1];
+    this.logger.log(`[AI] Last message role: ${lastMessage.role}, content: "${lastMessage.content}"`);
+
+    // YandexGPT не понимает role 'tool', фильтруем
+    const yandexMessages = messages
+      .filter((m) => m.role !== 'tool')
+      .map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', text: m.content }));
+
+    try {
+      const response = await this.yandexGpt.chat(yandexMessages, this.tools);
+
+      if (response.tool_calls && response.tool_calls.length > 0) {
+        this.logger.log(`[AI] YandexGPT triggered ${response.tool_calls.length} tool(s)`);
+        return {
+          content: response.content || '',
+          tool_calls: response.tool_calls,
+        };
+      }
+
+      return { content: response.content };
+    } catch (error: any) {
+      this.logger.error(`[AI] YandexGPT failed: ${error.message}. Falling back to rule-based.`);
+      return this.callLLMFallback(messages);
+    }
+  }
+
+  private callLLMFallback(messages: Message[]): any {
+    const text = messages[messages.length - 1].content.toLowerCase();
+
+    if (text.includes('заказ') || text.includes('покажи') || text.includes('найди')) {
+      return {
+        content: '',
+        tool_calls: [{
+          id: 'call_1',
+          type: 'function',
+          function: { name: 'get_nearby_orders', arguments: JSON.stringify({ driver_id: 1, limit: 3 }) },
+        }],
+      };
+    }
+
+    if (text.includes('бери') || text.includes('принять') || text.includes('беру')) {
+      return {
+        content: '',
+        tool_calls: [{
+          id: 'call_2',
+          type: 'function',
+          function: { name: 'accept_order', arguments: JSON.stringify({ order_id: 1, driver_id: 1 }) },
+        }],
+      };
+    }
+
+    return { content: 'Понял, работаю.' };
+  }
+
+  private generateResponseFromToolResults(results: ToolResult[]): string {
+    const parts: string[] = [];
+
+    for (const r of results) {
+      switch (r.tool_name) {
+        case 'get_nearby_orders': {
+          const data = r.result;
+          if (data.error) {
+            parts.push(`Ошибка: ${data.error}`);
+            break;
+          }
+          const orders = data.orders || [];
+          const good = orders.filter((o: any) => o.decision === 'TAKE');
+          const bid = orders.filter((o: any) => o.decision === 'BID');
+
+          if (good.length > 0) {
+            const best = good[0];
+            parts.push(`Нашёл ${data.count} заказов. Лучший — ${best.from} → ${best.to}, ${best.distance} км за ${best.price}₽. Бери.`);
+          } else if (bid.length > 0) {
+            const best = bid[0];
+            parts.push(`Нашёл ${data.count} заказов. Лучший — ${best.from} → ${best.to}. Торгуйся на ${Math.round(best.price * 1.3)}₽.`);
+          } else {
+            parts.push(`Нашёл ${data.count} заказов, но все невыгодные. Ждём.`);
+          }
+          break;
+        }
+
+        case 'accept_order': {
+          if (r.result.success) {
+            parts.push(`Принял заказ #${r.result.order.id}. Едем!`);
+          } else {
+            parts.push('Не удалось принять заказ.');
+          }
+          break;
+        }
+
+        case 'place_bid': {
+          if (r.result.success) {
+            parts.push(`Предложил ${r.result.bid.price}₽. Ждём ответа пассажира.`);
+          } else {
+            parts.push('Не удалось сделать ставку.');
+          }
+          break;
+        }
+
+        case 'save_preference': {
+          if (r.result.success) {
+            parts.push(`Запомнил: ${r.result.preference.key} = ${r.result.preference.value}.`);
+          } else {
+            parts.push('Не удалось сохранить предпочтение.');
+          }
+          break;
+        }
+
+        default:
+          parts.push(`Выполнил ${r.tool_name}.`);
+      }
+    }
+
+    return parts.join(' ');
+  }
+
+  private async executeToolCalls(toolCalls: ToolCall[], driverId: number) {
+    const results: ToolResult[] = [];
+
+    for (const call of toolCalls) {
+      const tool = this.tools.find((t) => t.name === call.function.name);
+      if (!tool) {
+        results.push({ tool_call_id: call.id, tool_name: call.function.name, result: { error: 'Tool not found' } });
+        continue;
+      }
+
+      try {
+        const args = JSON.parse(call.function.arguments);
+        if (!args.driver_id) args.driver_id = driverId;
+        const result = await tool.execute(args);
+        results.push({ tool_call_id: call.id, tool_name: tool.name, result });
+      } catch (error: any) {
+        results.push({ tool_call_id: call.id, tool_name: tool.name, result: { error: error.message } });
+      }
+    }
+
+    return results;
+  }
+}

@@ -1,41 +1,67 @@
 import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { PrismaService } from '../prisma/prisma.service';
-import * as bcrypt from 'bcrypt';
+import { UserRole } from '@prisma/client'; // 👈 добавь импорт
 
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
   async create(createUserDto: CreateUserDto) {
-  const { password, ...rest } = createUserDto;
-  const hashed = await bcrypt.hash(password, 10);
-
-  return this.prisma.user.create({
-      data: { ...rest, password: hashed },
-      select: { id: true, email: true, name: true, role: true, createdAt: true },
+    const { password, email, name, role, ...rest } = createUserDto;
+    const hashed = await this.hashPassword(password);
+    
+    return this.prisma.user.create({
+      data: { 
+        ...rest, 
+        email, 
+        name, 
+        password: hashed,
+        role: role ? (role as UserRole) : UserRole.USER // 👈 приведение к enum
+      },
     });
   }
 
-  findAll() {
+  async findAll() {
     return this.prisma.user.findMany({
-      select: { id: true, email: true, name: true, role: true, createdAt: true }
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true,
+      },
     });
   }
 
-  findOne(id: number) {
+  async findOne(id: number) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, name: true, role: true, createdAt: true }
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true,
+      },
     });
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return this.prisma.user.update({ where: { id }, data: updateUserDto });
+  async update(id: number, updateUserDto: UpdateUserDto) {
+    const data: any = { ...updateUserDto };
+    if (data.role) {
+      data.role = data.role as UserRole; // 👈 приведение к enum
+    }
+    return this.prisma.user.update({ where: { id }, data });
   }
 
-  remove(id: number) {
+  async remove(id: number) {
     return this.prisma.user.delete({ where: { id } });
+  }
+
+  private async hashPassword(password: string): Promise<string> {
+    const bcrypt = require('bcrypt');
+    return bcrypt.hash(password, 10);
   }
 }

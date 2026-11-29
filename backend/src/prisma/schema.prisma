@@ -1,0 +1,264 @@
+// Prisma Schema для Drivee Assistant
+// Хакатон 2026 - hack-the-ice
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== ENUMS ====================
+
+enum UserRole {
+  USER
+  DRIVER
+  ADMIN
+}
+
+enum OrderStatus {
+  NEW
+  RECOMMENDED
+  BID_PLACED
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+enum ShiftStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+}
+
+enum NotificationKind {
+  SMART_ORDER
+  AI_SUGGESTION
+  BID_RESPONSE
+  SYSTEM
+}
+
+enum NotificationStatus {
+  PENDING
+  RESPONDED
+  EXPIRED
+}
+
+enum LogType {
+  ORDER_APPEARED
+  SCORED
+  RECOMMENDED
+  SUPPRESSED
+  BID_PROPOSED
+  PRICE_ACCEPTED
+  VOICE_IN
+  VOICE_OUT
+  ORDER_TAKEN
+  PREFERENCE_SAVED
+}
+
+enum Decision {
+  TAKE
+  BID
+  IGNORE
+}
+
+// ==================== MODELS ====================
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  role      UserRole @default(USER)
+  avatarUrl String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  driver        Driver?
+  conversations Conversation[]
+
+  @@map("users")
+}
+
+model Driver {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  carInfo   Json?
+  rating    Float    @default(5.0)
+  isOnline  Boolean  @default(false)
+  totalTrips Int     @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  preferences   DriverPreference[]
+  shifts        Shift[]
+  orders        Order[]
+  bids          Bid[]
+  notifications SmartNotification[]
+  logs          AssistantLog[]
+
+  @@map("drivers")
+}
+
+model DriverPreference {
+  id        Int      @id @default(autoincrement())
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  
+  key       String
+  value     String
+  source    String   @default("VOICE")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("driver_preferences")
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  driverId      Int?
+  driver        Driver?     @relation(fields: [driverId], references: [id])
+  
+  fromAddr      String
+  toAddr        String
+  distanceKm    Float
+  passengerPrice Float
+  pickupTimeMin Int
+  isRelocation  Boolean     @default(false)
+  
+  status        OrderStatus @default(NEW)
+  metadata      Json?
+  score         Float?
+  
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  bids          Bid[]
+  notifications SmartNotification[]
+
+  @@index([driverId, status, createdAt])
+  @@map("orders")
+}
+
+model Bid {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  
+  price     Float
+  comment   String?
+  accepted  Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId, driverId])
+  @@map("bids")
+}
+
+model Shift {
+  id        Int         @id @default(autoincrement())
+  driverId  Int
+  driver    Driver      @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  
+  status    ShiftStatus @default(ACTIVE)
+  startedAt DateTime    @default(now())
+  endedAt   DateTime?
+  
+  totalEarnings Float   @default(0)
+  totalTrips    Int     @default(0)
+  totalHours    Float   @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([driverId, status])
+  @@map("shifts")
+}
+
+model SmartNotification {
+  id        Int               @id @default(autoincrement())
+  driverId  Int
+  driver    Driver            @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  orderId   Int?
+  order     Order?            @relation(fields: [orderId], references: [id])
+  
+  kind      NotificationKind
+  status    NotificationStatus @default(PENDING)
+  
+  payload   Json
+  ttlSec    Int               @default(5)
+  
+  respondedAt DateTime?
+  createdAt DateTime          @default(now())
+
+  @@index([driverId, status, createdAt])
+  @@map("smart_notifications")
+}
+
+model Conversation {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type      String   @default("ai_assistant")
+  status    String   @default("active")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  conversationId Int
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  senderType String
+  content    String
+  
+  metadata   Json?
+  
+  createdAt  DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model AssistantLog {
+  id        Int      @id @default(autoincrement())
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  
+  ts        DateTime @default(now())
+  type      LogType
+  
+  orderId   Int?
+  latencyMs Int?
+  score     Float?
+  decision  Decision?
+  
+  notified  Boolean  @default(false)
+  reason    String
+  
+  createdAt DateTime @default(now())
+
+  @@index([driverId, type, ts])
+  @@map("assistant_logs")
+}

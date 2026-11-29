@@ -5,6 +5,8 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { UserRole } from '@prisma/client'; // 👈 импорт
+
 
 @Injectable()
 export class AuthService {
@@ -15,16 +17,20 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const exists = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (exists) throw new ConflictException('Пользователь с таким email уже существует');
+  const exists = await this.prisma.user.findUnique({ where: { email: dto.email } });
+  if (exists) throw new ConflictException('Пользователь с таким email уже существует');
 
-    const hashed = await bcrypt.hash(dto.password, 10);
-    const user = await this.prisma.user.create({
-      data: { ...dto, password: hashed },
-      select: { id: true, email: true, name: true, role: true },
-    });
+  const hashed = await bcrypt.hash(dto.password, 10);
+  const user = await this.prisma.user.create({
+    data: {
+      email: dto.email,    // 👈 было просто email
+      name: dto.name,      // 👈 было просто name
+      password: hashed,
+      role: UserRole.USER,
+    },
+  });
 
-    return { user, access_token: this.signToken(user.id, user.email) };
+  return { user, access_token: this.signToken(user.id, user.email) };
   }
 
   async login(dto: LoginDto) {
