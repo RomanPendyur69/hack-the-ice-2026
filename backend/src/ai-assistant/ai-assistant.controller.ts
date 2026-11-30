@@ -39,11 +39,9 @@ export class AiAssistantController {
       return { error: 'No audio file provided' };
     }
 
-    // 1. Распознаём речь
     const format = file.originalname.split('.').pop() || 'webm';
     const text = await this.speechService.recognizeAudio(file.buffer, format);
 
-    // 2. Получаем driverId
     const driver = await this.assistantService['prisma'].driver.findUnique({
       where: { userId: user.id },
     });
@@ -52,7 +50,6 @@ export class AiAssistantController {
       return { error: 'Driver profile not found' };
     }
 
-    // 3. Отправляем распознанный текст в ассистент
     const result = await this.assistantService.chat(driver.id, text);
     
     return {

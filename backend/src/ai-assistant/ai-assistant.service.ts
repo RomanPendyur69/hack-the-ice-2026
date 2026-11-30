@@ -113,7 +113,6 @@ export class AiAssistantService {
     const lastMessage = messages[messages.length - 1];
     this.logger.log(`[AI] Last message role: ${lastMessage.role}, content: "${lastMessage.content}"`);
 
-    // YandexGPT не понимает role 'tool', фильтруем
     const yandexMessages = messages
       .filter((m) => m.role !== 'tool')
       .map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', text: m.content }));

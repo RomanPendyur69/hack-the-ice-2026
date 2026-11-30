@@ -5,7 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { UserRole } from '@prisma/client'; // 👈 импорт
+import { UserRole } from '@prisma/client'; 
 
 
 @Injectable()
@@ -23,8 +23,8 @@ export class AuthService {
   const hashed = await bcrypt.hash(dto.password, 10);
   const user = await this.prisma.user.create({
     data: {
-      email: dto.email,    // 👈 было просто email
-      name: dto.name,      // 👈 было просто name
+      email: dto.email,    
+      name: dto.name,     
       password: hashed,
       role: UserRole.USER,
     },

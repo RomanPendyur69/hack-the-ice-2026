@@ -46,3 +46,26 @@
 {"ts":"2026-11-29T06:29:00.713Z","type":"SUPPRESSED","driverId":1,"orderId":51,"latencyMs":0,"score":-4.44,"decision":"IGNORE","notified":false,"reason":"score -4.4 < порог 50 — молчим"}
 {"ts":"2026-11-29T06:29:02.736Z","type":"SUPPRESSED","driverId":1,"orderId":52,"latencyMs":0,"score":-7.92,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}
 {"ts":"2026-11-29T06:29:04.756Z","type":"SUPPRESSED","driverId":1,"orderId":53,"latencyMs":0,"score":-7.89,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}
+{"ts":"2026-11-30T02:56:36.044Z","type":"SUPPRESSED","driverId":1,"orderId":52,"latencyMs":0,"score":-7.92,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}
+{"ts":"2026-11-30T02:56:36.044Z","type":"SUPPRESSED","driverId":1,"orderId":53,"latencyMs":1,"score":-7.89,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}
+{"ts":"2026-11-30T02:56:36.045Z","type":"SUPPRESSED","driverId":1,"orderId":51,"latencyMs":1,"score":-4.44,"decision":"IGNORE","notified":false,"reason":"score -4.4 < порог 50 — молчим"}
+{"ts":"2026-11-30T02:56:36.045Z","type":"RECOMMENDED","driverId":1,"orderId":49,"latencyMs":0,"score":392.22,"decision":"TAKE","notified":true,"reason":"score 392.2 — бери по цене пассажира"}
+{"ts":"2026-11-30T02:56:36.045Z","type":"RECOMMENDED","driverId":1,"orderId":50,"latencyMs":0,"score":161.59,"decision":"TAKE","notified":true,"reason":"score 161.6 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:01:57.813Z","type":"RECOMMENDED","driverId":1,"orderId":54,"latencyMs":0,"score":510,"decision":"TAKE","notified":true,"reason":"score 510.0 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:01:59.858Z","type":"RECOMMENDED","driverId":1,"orderId":55,"latencyMs":0,"score":67.5,"decision":"TAKE","notified":true,"reason":"score 67.5 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:01.880Z","type":"RECOMMENDED","driverId":1,"orderId":56,"latencyMs":0,"score":1350,"decision":"TAKE","notified":true,"reason":"score 1350.0 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:03.898Z","type":"RECOMMENDED","driverId":1,"orderId":57,"latencyMs":0,"score":61.43,"decision":"TAKE","notified":true,"reason":"score 61.4 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:05.911Z","type":"RECOMMENDED","driverId":1,"orderId":58,"latencyMs":1,"score":757.14,"decision":"TAKE","notified":true,"reason":"score 757.1 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:07.926Z","type":"RECOMMENDED","driverId":1,"orderId":59,"latencyMs":0,"score":104.17,"decision":"TAKE","notified":true,"reason":"score 104.2 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:09.938Z","type":"RECOMMENDED","driverId":1,"orderId":60,"latencyMs":0,"score":1612.5,"decision":"TAKE","notified":true,"reason":"score 1612.5 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:11.954Z","type":"RECOMMENDED","driverId":1,"orderId":61,"latencyMs":0,"score":52.67,"decision":"TAKE","notified":true,"reason":"score 52.7 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:13.966Z","type":"RECOMMENDED","driverId":1,"orderId":62,"latencyMs":0,"score":1005,"decision":"TAKE","notified":true,"reason":"score 1005.0 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:15.979Z","type":"RECOMMENDED","driverId":1,"orderId":63,"latencyMs":0,"score":127.78,"decision":"TAKE","notified":true,"reason":"score 127.8 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:17.991Z","type":"RECOMMENDED","driverId":1,"orderId":64,"latencyMs":0,"score":1510,"decision":"TAKE","notified":true,"reason":"score 1510.0 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:20.011Z","type":"RECOMMENDED","driverId":1,"orderId":65,"latencyMs":0,"score":47,"decision":"BID","notified":true,"reason":"score 47.0 — торгуйся"}
+{"ts":"2026-11-30T03:02:22.024Z","type":"RECOMMENDED","driverId":1,"orderId":66,"latencyMs":0,"score":1391.67,"decision":"TAKE","notified":true,"reason":"score 1391.7 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:24.042Z","type":"RECOMMENDED","driverId":1,"orderId":67,"latencyMs":0,"score":392.22,"decision":"TAKE","notified":true,"reason":"score 392.2 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:26.066Z","type":"RECOMMENDED","driverId":1,"orderId":68,"latencyMs":0,"score":161.59,"decision":"TAKE","notified":true,"reason":"score 161.6 — бери по цене пассажира"}
+{"ts":"2026-11-30T03:02:28.075Z","type":"SUPPRESSED","driverId":1,"orderId":69,"latencyMs":0,"score":-4.44,"decision":"IGNORE","notified":false,"reason":"score -4.4 < порог 50 — молчим"}
+{"ts":"2026-11-30T03:02:30.091Z","type":"SUPPRESSED","driverId":1,"orderId":70,"latencyMs":0,"score":-7.92,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}
+{"ts":"2026-11-30T03:02:32.117Z","type":"SUPPRESSED","driverId":1,"orderId":71,"latencyMs":0,"score":-7.89,"decision":"IGNORE","notified":false,"reason":"score -7.9 < порог 50 — молчим"}

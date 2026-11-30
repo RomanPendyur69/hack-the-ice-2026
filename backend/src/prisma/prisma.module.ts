@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 
-@Global() // 👈 делаем глобальным, чтобы не импортировать в каждый модуль
+@Global() 
 @Module({
   providers: [PrismaService],
   exports: [PrismaService],

@@ -9,7 +9,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 @Module({
   imports: [
     forwardRef(() => UsersModule),
-    ConfigModule, // 👈 добавили — без этого ConfigService не инжектится в guard
+    ConfigModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
