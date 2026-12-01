@@ -1,5 +1,6 @@
-import { io, Socket } from 'socket.io-client';
+import { io } from 'socket.io-client';
 import { api } from './api';
+import { playAssistantAudio } from './voice';
 import { useEffect, useRef, useState } from 'react';
 
 type Tab = 'all' | 'city' | 'courier' | 'corp';
@@ -22,52 +23,6 @@ interface FeedOrder {
   score: number;
 }
 
-const INITIAL_ORDERS: FeedOrder[] = [
-  {
-    id: 101,
-    fromAddr: 'улица Петровского, 3 ст1 (г. Якутск)',
-    toAddr: 'улица Фёдора Попова, 16/4 (Якутск)',
-    distanceKm: 4.2,
-    passengerPrice: 200,
-    recommendedPrice: 280,
-    pickupDist: '~500 м',
-    rating: '4,9',
-    reviews: 933,
-    payment: 'Перевод',
-    comment: 'С остановки',
-    score: 62,
-  },
-  {
-    id: 102,
-    fromAddr: 'улица Кулаковского, 4/1 (Октябрьский округ, Якутск), Подъезд 3',
-    toAddr: 'ЮнияЯнг, магазин люстр (Хатын-Юряхское шоссе 5 км, 1/2)',
-    distanceKm: 7.8,
-    passengerPrice: 400,
-    recommendedPrice: 450,
-    pickupDist: '~1,0 км',
-    rating: '5',
-    reviews: 3000,
-    payment: 'Перевод',
-    comment: 'Без багажа, 1 пассажир',
-    score: 88,
-  },
-  {
-    id: 103,
-    fromAddr: 'Глухой переулок, 2/1 (г. Якутск)',
-    toAddr: 'Поликлиника №2 (202-й микрорайон, 2, г. Якутск)',
-    distanceKm: 3.1,
-    passengerPrice: 200,
-    recommendedPrice: 250,
-    pickupDist: '~1,1 км',
-    rating: '4,8',
-    reviews: 356,
-    payment: 'Перевод',
-    comment: 'Нужно детское кресло',
-    hasChildSeat: true,
-    score: 75,
-  },
-];
-
 function speak(text: string) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
@@ -82,10 +37,9 @@ function stopSpeech() {
 }
 
 export default function App() {
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<ReturnType<typeof io> | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
 
-  // Подключение к бэкенду Романа при запуске
   useEffect(() => {
     let isMounted = true;
 
@@ -104,7 +58,6 @@ export default function App() {
           addLog('✅ Подключено к бэкенду Drivee (Socket.IO)');
         });
 
-        // Событие 1: новый заказ из CSV-симулятора
         socket.on('new_order', (payload: any) => {
           const ord = payload.order || payload;
           const mapped: FeedOrder = {
@@ -124,7 +77,6 @@ export default function App() {
 
           setOrders((prev) => [mapped, ...prev]);
 
-          // Если ИИ решил взять или сделать ставку (TAKE / BID)
           if (payload.decision === 'TAKE' || payload.decision === 'BID') {
             setActiveOrder(mapped);
             setTripStage('notify');
@@ -134,22 +86,19 @@ export default function App() {
           }
         });
 
-        // Событие 2: лог решения ИИ (TAKE / BID / SUPPRESSED)
         socket.on('log', (entry: any) => {
           const decisionBadge = entry.decision ? `[${entry.decision}] ` : '';
           addLog(`${decisionBadge}${entry.reason || entry.message || JSON.stringify(entry)}`, entry.score);
         });
 
-        // Событие 3: итоги симуляции смены
         socket.on('summary', (sum: any) => {
-          const msg = `Итог смены: заказов ${sum.total || 18}, принято ${sum.taken || ''}, заработок ${sum.earnings || earnings} ₽`;
+          const msg = `Итог смены: заказов ${sum.totalOrders || 18}, принято ${sum.recommended || ''}, заработок ${sum.earnings || earnings} ₽`;
           addLog(`📊 ${msg}`);
           speak(msg);
         });
 
         socketRef.current = socket;
       } catch {
-        // Если бэкенд не запущен — тихо работаем в автономном демо-режиме
         setBackendConnected(false);
       }
     }
@@ -161,34 +110,29 @@ export default function App() {
     };
   }, []);
 
-  // Статусы со слайда 8
   const [isOnline, setIsOnline] = useState(false);
   const [aiActive, setAiActive] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('city');
 
-  // Фильтры ИИ «Доҕор» (Слайд 4)
   const [filters, setFilters] = useState({
     childSeat: true,
     noHeavy: true,
     minPrice: 300,
     maxPickupKm: 2,
-    passengersInCar: false, // Тихий режим (Слайд 5)
+    passengersInCar: false,
   });
 
-  // Заказы и активная поездка
-  const [orders, setOrders] = useState<FeedOrder[]>(INITIAL_ORDERS);
+  const [orders, setOrders] = useState<FeedOrder[]>([]);
   const [activeOrder, setActiveOrder] = useState<FeedOrder | null>(null);
   const [tripStage, setTripStage] = useState<TripStage>('none');
   const [showTextDetails, setShowTextDetails] = useState(false);
   const [earnings, setEarnings] = useState(0);
 
-  // Голос и демо-чат
   const [recording, setRecording] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
   const [demoCommand, setDemoCommand] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
-  // Панель симулятора и логов для жюри (по шестеренке)
   const [showSimulator, setShowSimulator] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [logs, setLogs] = useState<Array<{ ts: string; msg: string; score?: number }>>([]);
@@ -198,7 +142,6 @@ export default function App() {
     setLogs((prev) => [{ ts, msg, score }, ...prev]);
   };
 
-  // Включение / выключение «+ ИИ»
   const toggleAi = () => {
     const next = !aiActive;
     setAiActive(next);
@@ -212,7 +155,6 @@ export default function App() {
     }
   };
 
-  // Автоматический подбор и отклик ИИ (Слайд 4 и 5)
   useEffect(() => {
     if (!aiActive || tripStage !== 'none') return;
 
@@ -229,7 +171,6 @@ export default function App() {
           `Заказ #${candidate.id} прошёл фильтр. Отправлена ставка ${candidate.recommendedPrice} ₽`,
           candidate.score
         );
-        // Имитация того, что пассажир выбрал водителя и ИИ принял заказ
         setTimeout(() => {
           setActiveOrder(candidate);
           setTripStage('notify');
@@ -245,7 +186,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [aiActive, tripStage, orders, filters]);
 
-  // Обработка команд водителя (голосом или текстом на демо)
   const handleDriverCommand = (rawText: string) => {
     const text = rawText.toLowerCase().trim();
     setLastTranscript(rawText);
@@ -289,7 +229,6 @@ export default function App() {
     speak('Принял команду.');
   };
 
-  // Запись с микрофона
   const toggleMic = async () => {
     stopSpeech();
     if (recording) {
@@ -301,19 +240,45 @@ export default function App() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
-      recorder.onstop = () => {
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        // Если на этапе уведомления о заказе — имитируем «Да» при нажатии микрофона на демо
-        // В проде здесь уходит POST /api/assistant/voice с audioBase64
-        if (tripStage === 'notify') {
-          handleDriverCommand('Да, расскажи детали');
-        } else {
-          handleDriverCommand('Доҕор, ищи заказы от 300 рублей');
+
+        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+        addLog('🎤 Отправка голосовой команды...');
+
+        try {
+          const result = await api.sendVoice(audioBlob);
+          const recognized = result.recognizedText || '';
+          const response = result.response || '';
+
+          setLastTranscript(recognized);
+          addLog(`🗣 Распознано: "${recognized}"`);
+
+          if (response) {
+            addLog(`🤖 ИИ: ${response}`);
+            playAssistantAudio(response);
+          }
+
+          if (result.actions?.length > 0) {
+            addLog(`⚡ Выполнено действий: ${result.actions.length}`);
+          }
+        } catch (err: any) {
+          addLog(`❌ Ошибка голоса: ${err.message}`);
+          setLastTranscript('');
         }
       };
+
       recorder.start();
       mediaRecorderRef.current = recorder;
       setRecording(true);
+      setLastTranscript('');
+      addLog('🔴 Запись голоса...');
     } catch {
       alert('Нет доступа к микрофону. Используйте текстовый ввод в меню шестеренки.');
     }
@@ -324,7 +289,6 @@ export default function App() {
 
   return (
     <div className="phone-frame">
-      {/* Шапка (Слайд 8) */}
       <header className="header">
         <button className="icon-btn" onClick={() => setShowSimulator(true)} title="Меню и логи">
           ☰
@@ -343,9 +307,8 @@ export default function App() {
         </button>
       </header>
 
-      {/* Вкладки + кнопка «+ ИИ» */}
       <div className="tabs-bar">
-                <button className={`tab ${activeTab === 'all' ? 'active' : ''}`} onClick={() => setActiveTab('all')}>
+        <button className={`tab ${activeTab === 'all' ? 'active' : ''}`} onClick={() => setActiveTab('all')}>
           Все
         </button>
         <button className={`tab ${activeTab === 'city' ? 'active' : ''}`} onClick={() => setActiveTab('city')}>
@@ -363,7 +326,6 @@ export default function App() {
         </button>
       </div>
 
-      {/* Панель фильтров ИИ (Слайд 4) */}
       {aiActive && (
         <div className="ai-panel">
           <div className="ai-panel-header">
@@ -393,7 +355,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Экран активной поездки (после принятия заказа ИИ) */}
       {activeOrder && (tripStage === 'pickup' || tripStage === 'ride') && (
         <div className="active-trip">
           <span className="trip-badge">
@@ -454,8 +415,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Лента заказов (Слайд 8) */}
       <div className="feed">
+        {orders.length === 0 && (
+          <div style={{ padding: 40, textAlign: 'center', color: '#71717a', fontSize: 14 }}>
+            {backendConnected
+              ? '📭 Нет заказов. Запустите симулятор через ⚙️'
+              : '🔌 Бэкенд не подключён. Запустите сервер на :3000'}
+          </div>
+        )}
         {orders.map((order) => {
           const isGood = aiActive && order.recommendedPrice >= filters.minPrice;
           return (
@@ -478,7 +445,6 @@ export default function App() {
                 </div>
                 {order.comment && <div className="comment-tag">{order.comment}</div>}
 
-                {/* Ручные отклики работают параллельно с ИИ (Слайд 5) */}
                 <div className="order-actions">
                   <button
                     className="btn-small"
@@ -507,7 +473,6 @@ export default function App() {
         })}
       </div>
 
-      {/* Всплывающее смарт-уведомление «Доҕор» (Слайд 5) */}
       {tripStage === 'notify' && activeOrder && (
         <div className="dogor-overlay">
           <div className="dogor-banner">
@@ -527,7 +492,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Нижний бар с кнопкой голоса */}
       <div className="bottom-bar">
         <div style={{ fontSize: 12, color: '#71717a', maxWidth: 210 }}>
           {lastTranscript ? `Вы: «${lastTranscript}»` : 'Скажите: «Доҕор, поехали»'}
@@ -537,7 +501,6 @@ export default function App() {
         </button>
       </div>
 
-      {/* Модалка симулятора и логов для жюри */}
       {showSimulator && (
         <div className="modal-backdrop" onClick={() => setShowSimulator(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
@@ -548,7 +511,7 @@ export default function App() {
               </button>
             </div>
 
-                        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button
                 className="trip-btn primary"
                 style={{ marginTop: 0 }}
@@ -576,7 +539,6 @@ export default function App() {
               </a>
             </div>
 
-            {/* Текстовый ввод команды (страховка на случай шума в зале на защите) */}
             <form
               className="demo-input-row"
               onSubmit={(e) => {
@@ -621,4 +583,3 @@ export default function App() {
     </div>
   );
 }
-

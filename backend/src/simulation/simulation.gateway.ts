@@ -1,4 +1,4 @@
-import {
+﻿import {
   WebSocketGateway,
   WebSocketServer,
   SubscribeMessage,
@@ -30,19 +30,19 @@ export class SimulationGateway {
     return { event: 'simulation_stopped' };
   }
 
-  sendOrder(order: any) {
-    this.broadcast('new_order', order);
+  sendOrder(payload: any) {
+    this.emit('new_order', payload);
   }
 
-  sendLog(log: any) {
-    this.broadcast('log', log);
+  sendLog(payload: any) {
+    this.emit('log', payload);
   }
 
-  sendSummary(summary: any) {
-    this.broadcast('summary', summary);
+  sendSummary(payload: any) {
+    this.emit('summary', payload);
   }
 
-  private broadcast(event: string, data: any) {
+  private emit(event: string, data: any) {
     if (!this.server) return;
     this.server.emit(event, data);
   }

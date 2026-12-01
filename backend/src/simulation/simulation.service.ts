@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+﻿import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import { join } from 'path';
 import { parse } from 'csv-parse/sync';
@@ -38,6 +38,34 @@ export class SimulationService implements OnModuleInit {
     return this.isRunning;
   }
 
+  private normalizeScore(score: number): number {
+    if (score < 30) return Math.max(0, Math.round(score));
+    if (score < 50) return Math.round(score);
+    return Math.min(100, Math.round(50 + (score - 50) / 15));
+  }
+
+  private buildComment(metadata: string): string {
+    try {
+      const m = JSON.parse(metadata || '{}');
+      if (m.weight && m.weight >= 20) return 'Багаж / тяжёлый груз';
+      if (m.child) return 'Нужно детское кресло';
+      return '';
+    } catch {
+      return '';
+    }
+  }
+
+  private buildReason(decision: string, order: OrderRecord, id: number, recPrice: number): string {
+    const route = `${order.fromAddr} → ${order.toAddr}`;
+    if (decision === 'TAKE') {
+      return `Заказ #${id}: ${route}, ${order.distanceKm} км за ${order.passengerPrice} руб — бери`;
+    }
+    if (decision === 'BID') {
+      return `Заказ #${id}: ${route} — невыгодно по цене, торгуйся до ${recPrice} руб`;
+    }
+    return `Заказ #${id}: ${route} — невыгодно, молчим (ненавязчивость)`;
+  }
+
   private async loadOrders() {
     const csvPath = join(process.cwd(), 'simulation', 'orders.csv');
     try {
@@ -59,15 +87,15 @@ export class SimulationService implements OnModuleInit {
           return value;
         },
       });
-      this.logger.log(`Loaded ${this.orders.length} orders from CSV`);
+      this.logger.log(`Загружено заказов из CSV: ${this.orders.length}`);
     } catch (error: any) {
-      this.logger.error(`Failed to load orders: ${error.message}`);
+      this.logger.error(`Не удалось загрузить заказы: ${error.message}`);
     }
   }
 
   async startSimulation(driverId?: number, intervalMs?: number) {
     if (this.isRunning) {
-      this.logger.warn('Simulation already running');
+      this.logger.warn('Симуляция уже запущена');
       return;
     }
 
@@ -75,8 +103,10 @@ export class SimulationService implements OnModuleInit {
     this.intervalMs = intervalMs || 5000;
     this.isRunning = true;
 
+    await this.loadOrders();
+
     this.logger.log(
-      `Starting simulation: driver=${this.currentDriverId}, interval=${this.intervalMs}ms`,
+      `Запуск симуляции: driver=${this.currentDriverId}, interval=${this.intervalMs}ms`,
     );
 
     const driver = await this.prisma.driver.findUnique({
@@ -85,7 +115,7 @@ export class SimulationService implements OnModuleInit {
     });
 
     if (!driver) {
-      this.logger.error(`Driver ${this.currentDriverId} not found`);
+      this.logger.error(`Водитель ${this.currentDriverId} не найден`);
       this.isRunning = false;
       return;
     }
@@ -93,6 +123,7 @@ export class SimulationService implements OnModuleInit {
     let processedCount = 0;
     let recommendedCount = 0;
     let suppressedCount = 0;
+    let earnings = 0;
 
     for (const orderData of this.orders) {
       if (!this.isRunning) break;
@@ -109,36 +140,50 @@ export class SimulationService implements OnModuleInit {
         },
       });
 
-      this.logger.log(`Order #${order.id} created: ${order.fromAddr} -> ${order.toAddr}`);
+      this.logger.log(`Создан заказ #${order.id}: ${order.fromAddr} → ${order.toAddr}`);
 
-      this.gateway.sendOrder({
-        id: order.id,
-        from: order.fromAddr,
-        to: order.toAddr,
-        distance: order.distanceKm,
-        price: order.passengerPrice,
-      });
-
-      const { breakdown, decision, score } = await this.scorer.computeAndLog(
+      const { decision, score } = await this.scorer.computeAndLog(
         order,
         driver,
         driver.preferences,
       );
 
+      const score0100 = this.normalizeScore(score);
+      const recPrice =
+        decision === 'BID'
+          ? Math.round(orderData.passengerPrice * 1.2)
+          : orderData.passengerPrice;
+      const reason = this.buildReason(decision, orderData, order.id, recPrice);
+      const comment = this.buildComment(orderData.metadata);
+
       this.gateway.sendLog({
         orderId: order.id,
-        score,
+        score: score0100,
         decision,
-        breakdown: breakdown.components,
+        reason,
       });
 
-      processedCount++;
-      if (decision === 'TAKE' || decision === 'BID') {
-        recommendedCount++;
-      } else {
+      if (decision === 'IGNORE') {
         suppressedCount++;
+      } else {
+        recommendedCount++;
+        earnings += recPrice;
+
+        this.gateway.sendOrder({
+          id: order.id,
+          fromAddr: orderData.fromAddr,
+          toAddr: orderData.toAddr,
+          distanceKm: orderData.distanceKm,
+          passengerPrice: orderData.passengerPrice,
+          recommendedPrice: recPrice,
+          pickupTimeMin: orderData.pickupTimeMin,
+          comment,
+          score: score0100,
+          decision,
+        });
       }
 
+      processedCount++;
       await this.sleep(this.intervalMs);
     }
 
@@ -146,19 +191,20 @@ export class SimulationService implements OnModuleInit {
       totalOrders: processedCount,
       recommended: recommendedCount,
       suppressed: suppressedCount,
-      recommendationRate:
-        processedCount > 0 ? ((recommendedCount / processedCount) * 100).toFixed(1) : '0',
+      earnings,
+      total: processedCount,
+      taken: recommendedCount,
     };
 
     this.gateway.sendSummary(summary);
-    this.logger.log(`Simulation finished: ${JSON.stringify(summary)}`);
+    this.logger.log(`Симуляция завершена: ${JSON.stringify(summary)}`);
 
     this.isRunning = false;
   }
 
   stopSimulation() {
     this.isRunning = false;
-    this.logger.log('Simulation stopped');
+    this.logger.log('Симуляция остановлена');
   }
 
   private sleep(ms: number): Promise<void> {
