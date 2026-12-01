@@ -13,8 +13,7 @@ async function req<T>(url: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export const api = {
-  // Авто-вход под тестовым водителем
+export const apiService = {
   login: async () => {
     const data = await req<{ token?: string; access_token?: string }>('/auth/login', {
       method: 'POST',
@@ -25,14 +24,12 @@ export const api = {
     return token;
   },
 
-  // Чат с ИИ (уже работает на бэке!)
   sendChat: (message: string, conversationId?: number) =>
-    req<{ response: string; conversationId?: number; actions?: any[] }>('/assistant/chat', {
+    req<{ response: string; conversationId?: number; actions?: unknown[] }>('/assistant/chat', {
       method: 'POST',
       body: JSON.stringify({ message, conversationId }),
     }),
 
-  // Голос через multipart/form-data (поле "audio" = webm)
   sendVoice: async (audioBlob: Blob) => {
     const formData = new FormData();
     formData.append('audio', audioBlob, 'command.webm');
@@ -46,7 +43,6 @@ export const api = {
     return res.json();
   },
 
-  // Запуск симуляции (18 заказов из CSV)
   startSimulation: (driverId = 1, intervalMs = 3000) =>
     req('/simulation/start', {
       method: 'POST',

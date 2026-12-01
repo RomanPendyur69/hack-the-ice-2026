@@ -1,0 +1,50 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 50;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 412px;
+  background: var(--bg-dark);
+  color: #fff;
+  border-radius: 20px 20px 0 0;
+  padding: 20px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.trip-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: none;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+
+.trip-btn.primary {
+  background: var(--lime-soft);
+  color: #000;
+}
+
+.trip-btn.secondary {
+  background: var(--bg-dark-card);
+  color: #fff;
+}
+
+.log-item {
+  background: var(--bg-dark-card);
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-top: 8px;
+  border-left: 3px solid var(--lime-soft);
+}

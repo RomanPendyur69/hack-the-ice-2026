@@ -1,0 +1,61 @@
+:root {
+  --bg-page: #111214;
+  --bg-app: #ffffff;
+  --bg-card: #ffffff;
+  --bg-dark: #18181b;
+  --bg-dark-card: #27272a;
+  --lime: #8be024;
+  --lime-soft: #b8f53d;
+  --red: #d9534f;
+  --green: #3b8216;
+  --text-main: #18181b;
+  --text-muted: #8e959e;
+  --border: #f0f1f3;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background: var(--bg-page);
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.phone-frame {
+  width: 100%;
+  max-width: 412px;
+  min-height: 100vh;
+  background: var(--bg-app);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow-x: hidden;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes slideDownCentered {
+  from {
+    transform: translate(-50%, -100%);
+    opacity: 0.5;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideUpSheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
