@@ -48,6 +48,7 @@ export default function App() {
           <span>{state.aiActive ? '✦ ИИ' : '+ ИИ'}</span>
         </button>
       </div>
+
       <div className="feed">
         {state.orders.map((order) => (
           <div key={order.id} className="order-card">
@@ -118,6 +119,55 @@ export default function App() {
           </button>
         </nav>
       </div>
+
+      {state.screenStage === 'feed' && !state.isFilterOpen && !state.showSimulator && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 72,
+            left: 0,
+            right: 0,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '0 16px',
+            pointerEvents: 'none',
+            zIndex: 20,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12,
+              color: '#3f3f46',
+              maxWidth: 200,
+              background: 'rgba(255,255,255,0.9)',
+              padding: '6px 10px',
+              borderRadius: 12,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+            }}
+          >
+            {state.lastTranscript ? `Вы: «${state.lastTranscript}»` : 'Скажите: «Доҕор, поехали»'}
+          </div>
+          <button
+            onClick={actions.toggleMic}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              border: 'none',
+              background: state.recording ? '#dc2626' : '#8be024',
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: 800,
+              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              cursor: 'pointer',
+            }}
+          >
+            {state.recording ? '⏹' : '🎙'}
+          </button>
+        </div>
+      )}
+
       {state.isFilterOpen && (
         <FilterOverlay
           isOnline={state.isOnline}

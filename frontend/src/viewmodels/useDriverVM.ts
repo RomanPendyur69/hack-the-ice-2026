@@ -1,21 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { FeedOrder, INITIAL_ORDERS, LogEntry, ScreenStage, Tab } from '../models/order.model';
 import { apiService } from '../services/api.service';
 import { playDingAndSpeak } from '../services/audio.service';
+import { useVoice } from '../hooks/useVoice';
 
 export function useDriverVM() {
   const socketRef = useRef<Socket | null>(null);
   const stageTimerRef = useRef<number | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
 
-  // Статусы интерфейса
   const [isOnline, setIsOnline] = useState(true);
   const [aiActive, setAiActive] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('city');
 
-  // Фильтры ИИ
   const [minPrice, setMinPrice] = useState<number | 'custom'>(300);
   const [customMinPrice, setCustomMinPrice] = useState('350');
   const [maxPickupKm, setMaxPickupKm] = useState<number>(1);
@@ -23,7 +22,6 @@ export function useDriverVM() {
   const [priceStrategy, setPriceStrategy] = useState<'drivee' | 'passenger'>('drivee');
   const [priceCorrection, setPriceCorrection] = useState('-10%');
 
-  // Заказы и активная поездка
   const [orders, setOrders] = useState<FeedOrder[]>(INITIAL_ORDERS);
   const [screenStage, setScreenStage] = useState<ScreenStage>('feed');
   const [activeOrder, setActiveOrder] = useState<FeedOrder | null>(null);
@@ -32,7 +30,6 @@ export function useDriverVM() {
   const [manualOfferPrice, setManualOfferPrice] = useState('');
   const [earnings, setEarnings] = useState(0);
 
-  // Симулятор и логи
   const [showSimulator, setShowSimulator] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -42,9 +39,11 @@ export function useDriverVM() {
     setLogs((prev) => [{ ts, msg, score }, ...prev]);
   };
 
-  // Ссылка на актуальные фильтры для Socket.IO (без переподключения при кликах)
   const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings });
   filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings };
+
+  const voiceCtxRef = useRef({ screenStage, activeOrder, agreedPrice });
+  voiceCtxRef.current = { screenStage, activeOrder, agreedPrice };
 
   const matchesFilter = (order: FeedOrder) => {
     const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk } = filterStateRef.current;
@@ -78,13 +77,11 @@ export function useDriverVM() {
       return;
     }
 
-    // Сценарий 3: не подходит под фильтр -> игнорируем
     if (!matchesFilter(order)) {
       addLog(`[ИГНОР] Заказ #${order.id} не подходит под фильтр`);
       return;
     }
 
-    // Сценарий 2: есть комментарий -> требует внимания водителя
     if (order.comment && order.comment.trim().length > 0) {
       setActiveOrder(order);
       setAgreedPrice(order.recommendedPrice);
@@ -96,14 +93,12 @@ export function useDriverVM() {
       return;
     }
 
-    // Сценарий 1: подходит и без комментария -> авто-предложение
     addLog(`[АВТО] Предложена цена ${order.recommendedPrice} ₽`, order.score);
     setTimeout(() => {
       startAcceptedFlow(order, order.recommendedPrice);
     }, 900);
   };
 
-  // Подключение к Socket.IO один раз при старте
   useEffect(() => {
     let isMounted = true;
 
@@ -167,7 +162,58 @@ export function useDriverVM() {
     };
   }, []);
 
-  // Действия (Controller API для View)
+  const voiceHandlerRef = useRef<(text: string) => void>(() => {});
+  voiceHandlerRef.current = (text: string) => {
+    const t = text.toLowerCase().trim();
+    const { screenStage: stage, activeOrder: order, agreedPrice: price } = voiceCtxRef.current;
+
+    if (stage === 'attention' && order) {
+      if (t.includes('да') || t.includes('расскажи') || t.includes('слушаю')) {
+        startAcceptedFlow(order, order.recommendedPrice);
+        return;
+      }
+      if (t.includes('нет') || t.includes('позже') || t.includes('пассажир')) {
+        setActiveOrder(null);
+        setScreenStage('feed');
+        addLog('Окно заказа закрыто голосом');
+        return;
+      }
+    }
+
+    if (t.includes('включи ии') || t.includes('догор') || t.includes('помощник')) {
+      setAiActive(true);
+      setIsOnline(true);
+      setIsFilterOpen(false);
+      addLog('Режим ИИ активирован голосом');
+      return;
+    }
+
+    if (t.includes('поехали') || t.includes('на месте')) {
+      if (stage === 'arriving') {
+        setScreenStage('start_trip');
+        addLog('Голос: Я на месте');
+      } else if (stage === 'start_trip') {
+        playDingAndSpeak('Не забудьте пристегнуть ремни безопасности', false);
+        setScreenStage('in_trip');
+        addLog('Голос: Начать поездку');
+      }
+      return;
+    }
+
+    if (t.includes('завершить') || t.includes('приехали') || t.includes('конец')) {
+      if (stage === 'in_trip') {
+        setEarnings((prev) => prev + price);
+        setActiveOrder(null);
+        setScreenStage('feed');
+        addLog(`Поездка завершена голосом (+${price} ₽)`);
+      }
+      return;
+    }
+  };
+
+  const onRecognized = useCallback((text: string) => voiceHandlerRef.current(text), []);
+  const voice = useVoice({ addLog, onRecognized });
+
   const actions = {
     setBusy: () => {
       setIsOnline(false);
@@ -231,6 +277,7 @@ export function useDriverVM() {
       if (next) await apiService.startSimulation(1, 3000);
       else await apiService.stopSimulation();
     },
+    toggleMic: voice.toggleMic,
   };
 
   return {
@@ -256,6 +303,8 @@ export function useDriverVM() {
       showSimulator,
       simRunning,
       logs,
+      recording: voice.recording,
+      lastTranscript: voice.lastTranscript,
     },
     actions,
   };

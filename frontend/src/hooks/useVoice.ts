@@ -1,0 +1,85 @@
+import { useRef, useState, useCallback } from 'react';
+import { apiService } from '../services/api.service';
+import { playDingAndSpeak } from '../services/audio.service';
+
+interface VoiceResult {
+  recognizedText?: string;
+  response?: string;
+  error?: string;
+  actions?: unknown[];
+}
+
+interface UseVoiceOptions {
+  addLog: (msg: string, score?: number) => void;
+  onRecognized: (text: string) => void;
+}
+
+export function useVoice({ addLog, onRecognized }: UseVoiceOptions) {
+  const [recording, setRecording] = useState(false);
+  const [lastTranscript, setLastTranscript] = useState('');
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+
+  const toggleMic = useCallback(async () => {
+    if (recording) {
+      mediaRecorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+        addLog('🎤 Отправка голосовой команды...');
+
+        try {
+          const result: VoiceResult = await apiService.sendVoice(audioBlob);
+
+          if (result.error) {
+            addLog(`❌ ${result.error}`);
+            return;
+          }
+
+          const recognized = result.recognizedText || '';
+          const response = result.response || '';
+
+          setLastTranscript(recognized);
+          addLog(`🗣 Распознано: «${recognized}»`);
+
+          if (response) {
+            addLog(`🤖 ИИ: ${response}`);
+            playDingAndSpeak(response, false);
+          }
+
+          if (result.actions && result.actions.length > 0) {
+            addLog(`⚡ Действий: ${result.actions.length}`);
+          }
+
+          if (recognized) {
+            onRecognized(recognized);
+          }
+        } catch (err: any) {
+          addLog(`❌ Ошибка голоса: ${err.message}`);
+        }
+      };
+
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecording(true);
+      setLastTranscript('');
+      addLog('🔴 Запись голоса...');
+    } catch {
+      addLog('❌ Нет доступа к микрофону');
+    }
+  }, [recording, addLog, onRecognized]);
+
+  return { recording, lastTranscript, toggleMic };
+}
