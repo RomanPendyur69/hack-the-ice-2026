@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Param, UseGuards, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, UseGuards, UploadedFile, UseInterceptors, Logger } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AiAssistantService } from './ai-assistant.service';
 import { SpeechService } from '../speech/speech.service';
@@ -8,6 +8,8 @@ import { CurrentUser } from '../auth/current-user.decorator';
 @Controller('assistant')
 @UseGuards(JwtAuthGuard)
 export class AiAssistantController {
+  private readonly logger = new Logger(AiAssistantController.name);
+
   constructor(
     private readonly assistantService: AiAssistantService,
     private readonly speechService: SpeechService,
@@ -39,8 +41,29 @@ export class AiAssistantController {
       return { error: 'No audio file provided' };
     }
 
-    const format = file.originalname.split('.').pop() || 'webm';
-    const text = await this.speechService.recognizeAudio(file.buffer, format);
+    this.logger.log(`Received audio file: ${file.originalname}, size: ${file.size} bytes`);
+
+    let text: string;
+    try {
+      const format = file.originalname.split('.').pop() || 'webm';
+      text = await this.speechService.recognizeAudio(file.buffer, format);
+    } catch (err: any) {
+      this.logger.error(`Voice recognition failed: ${err.message}`);
+      return {
+        error: 'Не удалось распознать речь. Попробуйте ещё раз или используйте текстовый ввод.',
+        recognizedText: '',
+        response: '',
+      };
+    }
+
+    if (!text || text.trim().length === 0) {
+      this.logger.warn('Speech recognized but text is empty');
+      return {
+        error: 'Речь не распознана. Говорите громче и ближе к микрофону.',
+        recognizedText: '',
+        response: '',
+      };
+    }
 
     const driver = await this.assistantService['prisma'].driver.findUnique({
       where: { userId: user.id },
@@ -51,7 +74,7 @@ export class AiAssistantController {
     }
 
     const result = await this.assistantService.chat(driver.id, text);
-    
+
     return {
       recognizedText: text,
       ...result,
