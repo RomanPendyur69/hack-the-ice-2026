@@ -9,7 +9,7 @@ export default function App() {
 
   return (
     <div className="phone-frame">
-      <header className="header">
+            <header className="header">
         <button className="icon-btn" onClick={actions.openSimulator}>☰</button>
 
         <div className="status-segment">
@@ -27,7 +27,21 @@ export default function App() {
           </button>
         </div>
 
-        <button className="icon-btn" onClick={actions.openSimulator}>⚙️</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div
+            style={{
+              fontSize: 10,
+              color: '#71717a',
+              background: '#f4f4f5',
+              padding: '4px 8px',
+              borderRadius: 8,
+              textTransform: 'capitalize',
+            }}
+          >
+            🎙 {state.currentVoice}
+          </div>
+          <button className="icon-btn" onClick={actions.openSimulator}>⚙️</button>
+        </div>
       </header>
 
       <div className="tabs-bar">
@@ -78,10 +92,82 @@ export default function App() {
         ))}
       </div>
 
-      <div className="floating-car-badge" onClick={actions.openSimulator} style={{ cursor: 'pointer' }}>
-        <span style={{ fontSize: 9, lineHeight: 1 }}>0/6</span>
-        <span style={{ fontSize: 14, lineHeight: 1.1 }}>🚘</span>
-      </div>
+      {state.screenStage === 'feed' && !state.isFilterOpen && !state.showSimulator && (
+        <div
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            bottom: 104,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            pointerEvents: 'none',
+            zIndex: 30,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12,
+              color: '#3f3f46',
+              maxWidth: 190,
+              background: 'rgba(255,255,255,0.92)',
+              padding: '6px 10px',
+              borderRadius: 12,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+            }}
+          >
+            {state.recording
+              ? '🔴 Слушаю...'
+              : state.lastTranscript
+                ? `Вы: «${state.lastTranscript}»`
+                : 'Скажите: «Доҕор, поехали»'}
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', pointerEvents: 'auto' }}>
+            <button
+              onClick={actions.toggleMic}
+              title="Голосовая команда"
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                border: 'none',
+                cursor: 'pointer',
+                background: state.recording ? '#dc2626' : '#8be024',
+                color: '#fff',
+                fontSize: 18,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              }}
+            >
+              {state.recording ? '⏹' : '🎙'}
+            </button>
+
+            <div
+              onClick={actions.openSimulator}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                background: '#18181b',
+                color: '#fff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              }}
+            >
+              <span style={{ fontSize: 9, lineHeight: 1 }}>0/6</span>
+              <span style={{ fontSize: 14, lineHeight: 1.1 }}>🚘</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bottom-dock">
         <div
@@ -119,54 +205,6 @@ export default function App() {
           </button>
         </nav>
       </div>
-
-      {state.screenStage === 'feed' && !state.isFilterOpen && !state.showSimulator && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 72,
-            left: 0,
-            right: 0,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '0 16px',
-            pointerEvents: 'none',
-            zIndex: 20,
-          }}
-        >
-          <div
-            style={{
-              fontSize: 12,
-              color: '#3f3f46',
-              maxWidth: 200,
-              background: 'rgba(255,255,255,0.9)',
-              padding: '6px 10px',
-              borderRadius: 12,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-            }}
-          >
-            {state.lastTranscript ? `Вы: «${state.lastTranscript}»` : 'Скажите: «Доҕор, поехали»'}
-          </div>
-          <button
-            onClick={actions.toggleMic}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: '50%',
-              border: 'none',
-              background: state.recording ? '#dc2626' : '#8be024',
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: 800,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
-              cursor: 'pointer',
-            }}
-          >
-            {state.recording ? '⏹' : '🎙'}
-          </button>
-        </div>
-      )}
 
       {state.isFilterOpen && (
         <FilterOverlay

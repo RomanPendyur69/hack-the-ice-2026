@@ -43,6 +43,20 @@ export const apiService = {
     return res.json();
   },
 
+  /** Текст → mp3-блоб живого голоса. */
+  synthesize: async (text: string, voice?: string): Promise<Blob> => {
+    const res = await fetch('/assistant/tts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+      },
+      body: JSON.stringify({ text, voice }),
+    });
+    if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+    return res.blob();
+  },
+
   startSimulation: (driverId = 1, intervalMs = 3000) =>
     req('/simulation/start', {
       method: 'POST',

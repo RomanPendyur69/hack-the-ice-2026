@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback } from 'react';
 import { apiService } from '../services/api.service';
-import { playDingAndSpeak } from '../services/audio.service';
+import { playAssistantVoice } from '../services/tts.service';
 
 interface VoiceResult {
   recognizedText?: string;
@@ -12,9 +12,10 @@ interface VoiceResult {
 interface UseVoiceOptions {
   addLog: (msg: string, score?: number) => void;
   onRecognized: (text: string) => void;
+  currentVoice?: string;
 }
 
-export function useVoice({ addLog, onRecognized }: UseVoiceOptions) {
+export function useVoice({ addLog, onRecognized, currentVoice }: UseVoiceOptions) {
   const [recording, setRecording] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -56,7 +57,7 @@ export function useVoice({ addLog, onRecognized }: UseVoiceOptions) {
 
           if (response) {
             addLog(`🤖 ИИ: ${response}`);
-            playDingAndSpeak(response, false);
+            playAssistantVoice(response, currentVoice);
           }
 
           if (result.actions && result.actions.length > 0) {
@@ -79,7 +80,7 @@ export function useVoice({ addLog, onRecognized }: UseVoiceOptions) {
     } catch {
       addLog('❌ Нет доступа к микрофону');
     }
-  }, [recording, addLog, onRecognized]);
+  }, [recording, addLog, onRecognized, currentVoice]);
 
   return { recording, lastTranscript, toggleMic };
 }
