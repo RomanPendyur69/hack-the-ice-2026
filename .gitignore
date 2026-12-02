@@ -159,3 +159,8 @@ vite.config.ts.timestamp-*
 # Backend env
 backend/.env
 backend/.env.*
+
+*.mp3
+*.wav
+*.lpcm
+*.webm
