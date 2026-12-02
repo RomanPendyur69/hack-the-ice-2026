@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserRole } from '@prisma/client'; // 👈 добавь импорт
+import { UserRole } from '@prisma/client'; 
 
 @Injectable()
 export class UsersService {
@@ -18,7 +18,7 @@ export class UsersService {
         email, 
         name, 
         password: hashed,
-        role: role ? (role as UserRole) : UserRole.USER // 👈 приведение к enum
+        role: role ? (role as UserRole) : UserRole.USER 
       },
     });
   }
@@ -51,7 +51,7 @@ export class UsersService {
   async update(id: number, updateUserDto: UpdateUserDto) {
     const data: any = { ...updateUserDto };
     if (data.role) {
-      data.role = data.role as UserRole; // 👈 приведение к enum
+      data.role = data.role as UserRole; 
     }
     return this.prisma.user.update({ where: { id }, data });
   }

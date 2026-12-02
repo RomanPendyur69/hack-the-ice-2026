@@ -114,7 +114,6 @@ export class YandexGptService {
 
   const content = result.text || '';
 
-  // YandexGPT формат: toolCallList.toolCalls (не tool_calls)
   const yandexToolCalls = result.toolCallList?.toolCalls;
 
   if (yandexToolCalls && yandexToolCalls.length > 0) {
@@ -126,7 +125,6 @@ export class YandexGptService {
         type: 'function',
         function: {
           name: tc.functionCall?.name,
-          // В YandexGPT arguments уже объект, в OpenAI — строка JSON
           arguments: typeof tc.functionCall?.arguments === 'string'
             ? tc.functionCall.arguments
             : JSON.stringify(tc.functionCall?.arguments || {}),

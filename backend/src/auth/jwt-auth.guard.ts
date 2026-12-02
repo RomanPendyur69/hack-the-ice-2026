@@ -12,7 +12,7 @@ import { Request } from 'express';
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private jwtService: JwtService,
-    private configService: ConfigService, // 👈 добавили
+    private configService: ConfigService, 
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -22,7 +22,7 @@ export class JwtAuthGuard implements CanActivate {
 
     try {
       const payload = await this.jwtService.verifyAsync(token, {
-        secret: this.configService.get<string>('JWT_SECRET'), // 👈 было process.env
+        secret: this.configService.get<string>('JWT_SECRET'), 
       });
       request['user'] = { id: payload.sub, email: payload.email, role: payload.role };
     } catch {

@@ -40,7 +40,6 @@
 
     recordBtn.addEventListener('click', async () => {
       if (!isRecording) {
-        // Начать запись
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
@@ -58,7 +57,6 @@
           statusDiv.textContent = '❌ Ошибка доступа к микрофону: ' + err.message;
         }
       } else {
-        // Остановить запись
         mediaRecorder.stop();
         isRecording = false;
         recordBtn.classList.remove('recording');
