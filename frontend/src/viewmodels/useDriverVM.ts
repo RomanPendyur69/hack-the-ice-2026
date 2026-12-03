@@ -11,6 +11,7 @@ export function useDriverVM() {
   const negotiateTimerRef = useRef<number | null>(null);
   const passengerNotifyTimerRef = useRef<number | null>(null);
   const attentionTimeoutRef = useRef<number | null>(null);
+  const checkInTimerRef = useRef<number | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
 
   const [unwantedWords, setUnwantedWords] = useState<string[]>([
@@ -49,6 +50,9 @@ export function useDriverVM() {
   const [vadEnabled, setVadEnabled] = useState(true);
   const [isCommandMode, setIsCommandMode] = useState(false);
 
+  const [completedTrips, setCompletedTrips] = useState(0);
+  const [shiftStartTime, setShiftStartTime] = useState<number>(Date.now());
+
   const addLog = (msg: string, score?: number) => {
     const ts = new Date().toLocaleTimeString('ru-RU');
     setLogs((prev) => [{ ts, msg, score }, ...prev]);
@@ -57,8 +61,8 @@ export function useDriverVM() {
   const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords });
   filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords };
 
-  const voiceCtxRef = useRef({ screenStage, activeOrder, agreedPrice, simRunning, backendConnected });
-  voiceCtxRef.current = { screenStage, activeOrder, agreedPrice, simRunning, backendConnected };
+  const voiceCtxRef = useRef({ screenStage, activeOrder, agreedPrice, simRunning, backendConnected, isOnline, earnings, completedTrips });
+  voiceCtxRef.current = { screenStage, activeOrder, agreedPrice, simRunning, backendConnected, isOnline, earnings, completedTrips };
 
   const matchesFilter = (order: FeedOrder) => {
     const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk, unwantedWords: badWords } = filterStateRef.current;
@@ -185,6 +189,27 @@ export function useDriverVM() {
     addLog(`Заказ #${order.id} добавлен в ленту`);
   };
 
+  const startCheckInTimer = useCallback(() => {
+    if (checkInTimerRef.current) window.clearTimeout(checkInTimerRef.current);
+    const interval = 2 * 60000;
+    checkInTimerRef.current = window.setTimeout(() => {
+      if (aiActiveRef.current && !voiceCtxRef.current.simRunning && voiceCtxRef.current.screenStage === 'feed') {
+        addLog('Чек-ин: Ну как ты дружище?');
+        playAssistantVoice('Ну как ты дружище? Всё нормально?', currentVoiceRef.current).then(() => {
+          setTimeout(() => actions.toggleMic(), 500);
+        });
+      }
+      startCheckInTimer();
+    }, interval);
+  }, []);
+
+  const stopCheckInTimer = useCallback(() => {
+    if (checkInTimerRef.current) {
+      window.clearTimeout(checkInTimerRef.current);
+      checkInTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -249,6 +274,7 @@ export function useDriverVM() {
       if (negotiateTimerRef.current) window.clearTimeout(negotiateTimerRef.current);
       if (passengerNotifyTimerRef.current) window.clearTimeout(passengerNotifyTimerRef.current);
       if (attentionTimeoutRef.current) window.clearTimeout(attentionTimeoutRef.current);
+      if (checkInTimerRef.current) window.clearTimeout(checkInTimerRef.current);
     };
   }, []);
 
@@ -257,6 +283,9 @@ export function useDriverVM() {
     setSimRunning(next);
     if (next) {
       addLog('Симуляция запущена');
+      setShiftStartTime(Date.now());
+      setCompletedTrips(0);
+      setEarnings(0);
       setTimeout(() => {
         apiService.startSimulation(1, 10000).catch((e) => addLog(`Ошибка старта: ${e.message}`));
       }, 200);
@@ -270,7 +299,7 @@ export function useDriverVM() {
   voiceHandlerRef.current = (text: string): boolean => {
     const norm = text.toLowerCase().replace(/[^а-яёa-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
     const has = (...keys: string[]) => keys.some((k) => norm.includes(k));
-    const { screenStage: stage, activeOrder: order, agreedPrice: price } = voiceCtxRef.current;
+    const { screenStage: stage, activeOrder: order, agreedPrice: price, isOnline: online, earnings: currentEarnings, completedTrips: trips } = voiceCtxRef.current;
 
     if (stage === 'ask_details' && order) {
       if (has('да', 'ага', 'угу', 'ок', 'окей', 'ладно', 'расскаж', 'рассказ', 'детали', 'слуша', 'покаж', 'хорош', 'давай')) {
@@ -377,6 +406,7 @@ export function useDriverVM() {
 
     if (stage === 'in_trip' && order) {
       if (has('заверш', 'закончи', 'приех', 'конц', 'стоп', 'конец', 'финиш', 'доехали', 'всё', 'все', 'завершить поездку', 'поездку', 'закончить поездку', 'конец поездки')) {
+        setCompletedTrips((prev) => prev + 1);
         setEarnings((p) => p + price);
         setActiveOrder(null);
         setScreenStage('feed');
@@ -399,6 +429,7 @@ export function useDriverVM() {
       setIsOnline(true);
       setIsFilterOpen(false);
       addLog('ИИ активирован');
+      startCheckInTimer();
       return true;
     }
 
@@ -415,6 +446,50 @@ export function useDriverVM() {
     if (has('останови симуляц', 'стоп симуляц', 'выключи симуляц', 'прекрати', 'закрой симуляц')) {
       if (simRunning) toggleSimulation();
       return true;
+    }
+
+    if (has('статус занят', 'стат занят', 'я занят', 'занят', 'не беру', 'отдыхаю')) {
+      setIsOnline(false);
+      setAiActive(false);
+      aiActiveRef.current = false;
+      stopCheckInTimer();
+      addLog('Статус: Занят');
+      playAssistantVoice('Понял, статус занят. Отдыхай.', currentVoiceRef.current);
+      return true;
+    }
+
+    if (has('статус свободен', 'стат свободен', 'я свободен', 'свободен', 'готов', 'беру заказы', 'на линии')) {
+      setIsOnline(true);
+      setAiActive(true);
+      aiActiveRef.current = true;
+      addLog('Статус: Свободен');
+      playAssistantVoice('Отлично! Готов к работе.', currentVoiceRef.current);
+      startCheckInTimer();
+      return true;
+    }
+
+    if (has('статистик', 'стата', 'стат', 'итоги', 'сколько заработал', 'сколько заказов', 'результат смены', 'отчёт', 'отчет', 'статьи', 'мне нужна статистика', 'сколько я сделал', 'вызовов за сегодня')) {
+      const elapsed = Math.floor((Date.now() - shiftStartTime) / 60000);
+      const hours = Math.floor(elapsed / 60);
+      const minutes = elapsed % 60;
+      const timeStr = hours > 0 ? `${hours} часов ${minutes} минут` : `${minutes} минут`;
+      addLog(`Статистика: ${trips} заказов, ${currentEarnings} рублей, ${timeStr}`);
+      playAssistantVoice(
+        `За смену выполнено ${trips} заказов. Заработано ${currentEarnings} рублей. Время на линии ${timeStr}.`,
+        currentVoiceRef.current,
+      );
+      return true;
+    }
+
+    if (has('котик', 'ты кот', 'ты же котик', 'мур', 'мяу', 'ты котик')) {
+      addLog('Муррр...');
+      playAssistantVoice('Мррррр... Мррррр... Мррррр...', currentVoiceRef.current);
+      return true;
+    }
+
+    if (has('как ты', 'как дела', 'ну как ты', 'дружище', 'нормально', 'хорошо', 'отлично', 'устал', 'тяжело')) {
+      addLog('Ответ на чек-ин — отправляю в GPT');
+      return false;
     }
 
     return false;
@@ -442,9 +517,13 @@ export function useDriverVM() {
       setIsOnline(false);
       aiActiveRef.current = false;
       setAiActive(false);
+      stopCheckInTimer();
       addLog('Статус: Занят. ИИ выключен');
     },
-    setFree: () => setIsOnline(true),
+    setFree: () => {
+      setIsOnline(true);
+      startCheckInTimer();
+    },
     setActiveTab,
     openFilter: () => setIsFilterOpen(true),
     closeFilter: () => setIsFilterOpen(false),
@@ -460,6 +539,7 @@ export function useDriverVM() {
       setIsOnline(true);
       setIsFilterOpen(false);
       addLog('Режим ИИ активирован');
+      startCheckInTimer();
     },
     acceptOffer: (price: number) => {
       if (activeOrder) enterTripFlow(activeOrder, price);
@@ -505,6 +585,7 @@ export function useDriverVM() {
         window.clearTimeout(passengerNotifyTimerRef.current);
         passengerNotifyTimerRef.current = null;
       }
+      setCompletedTrips((prev) => prev + 1);
       setEarnings((prev) => prev + agreedPrice);
       setActiveOrder(null);
       setScreenStage('feed');
@@ -555,6 +636,7 @@ export function useDriverVM() {
       showCustomOfferInput,
       manualOfferPrice,
       earnings,
+      completedTrips,
       showSimulator,
       simRunning,
       logs,
