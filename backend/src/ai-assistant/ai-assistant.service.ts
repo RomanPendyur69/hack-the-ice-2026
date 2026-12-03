@@ -31,6 +31,43 @@ interface ToolResult {
   result: any;
 }
 
+interface VoiceSwitchCommand {
+  patterns: string[];
+  voice: string;
+  greeting: string;
+}
+
+const VOICE_SWITCH_COMMANDS: VoiceSwitchCommand[] = [
+  {
+    patterns: ['поговорить с оксаной', 'переключись на оксану', 'голос оксаны', 'включи оксану', 'поговорить с оксан', 'оксаной'],
+    voice: 'oksana',
+    greeting: 'Привет! Я Оксана, твой новый напарник. Готова помочь!',
+  },
+  {
+    patterns: ['поговорить с олегом', 'переключись на олега', 'голос олега', 'включи олега', 'поговорить с олег', 'олегом'],
+    voice: 'zahar',
+    greeting: 'Привет! Я Олег, твой новый напарник. Готов работать!',
+  },
+  {
+    patterns: ['поговорить с алёной', 'поговорить с аленой', 'переключись на алёну', 'переключись на алену', 'голос алёны', 'включи алёну', 'поговорить с алён', 'поговорить с ален', 'алёной', 'аленой'],
+    voice: 'alena',
+    greeting: 'Привет! Я Алёна, твой новый напарник. Готова помочь!',
+  },
+  {
+    patterns: ['поговорить с максимом', 'переключись на максима', 'голос максима', 'включи максима', 'вернись к максиму', 'поговорить с максим', 'максимом'],
+    voice: 'ermil',
+    greeting: 'Привет! Я Максим, твой напарник на линии. Готов к работе!',
+  },
+];
+
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^а-яёa-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 @Injectable()
 export class AiAssistantService {
   private readonly logger = new Logger(AiAssistantService.name);
@@ -49,7 +86,48 @@ export class AiAssistantService {
     ];
   }
 
+  private async saveVoicePreference(driverId: number, voice: string): Promise<void> {
+    try {
+      const existing = await this.prisma.driverPreference.findFirst({
+        where: { driverId, key: 'voice' },
+      });
+
+      if (existing) {
+        await this.prisma.driverPreference.update({
+          where: { id: existing.id },
+          data: { value: voice },
+        });
+      } else {
+        await this.prisma.driverPreference.create({
+          data: { driverId, key: 'voice', value: voice },
+        });
+      }
+    } catch (e: any) {
+      this.logger.warn(`[AI] Failed to save voice preference: ${e.message}`);
+    }
+  }
+
   async chat(driverId: number, message: string, conversationId?: number) {
+    const norm = normalizeText(message);
+    this.logger.log(`[AI] Normalized: "${norm}"`);
+
+    // Проверяем команды переключения голосов (локально, без GPT)
+    for (const cmd of VOICE_SWITCH_COMMANDS) {
+      if (cmd.patterns.some((p) => norm.includes(p))) {
+        this.logger.log(`[AI] Voice switch: ${cmd.voice}`);
+        
+        await this.saveVoicePreference(driverId, cmd.voice);
+
+        return {
+          response: cmd.greeting,
+          voice: cmd.voice,
+          voiceChanged: true,
+          actions: [],
+        };
+      }
+    }
+
+    // Обычная обработка через GPT
     let conversation = conversationId
       ? await this.prisma.conversation.findUnique({
           where: { id: conversationId },

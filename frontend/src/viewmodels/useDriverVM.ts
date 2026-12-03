@@ -35,6 +35,9 @@ export function useDriverVM() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
   const [currentVoice, setCurrentVoice] = useState<string>('ermil');
+  const currentVoiceRef = useRef<string>('ermil');
+  const [vadEnabled, setVadEnabled] = useState(true);
+  const [isCommandMode, setIsCommandMode] = useState(false);
 
   const addLog = (msg: string, score?: number) => {
     const ts = new Date().toLocaleTimeString('ru-RU');
@@ -44,8 +47,8 @@ export function useDriverVM() {
   const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings });
   filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings };
 
-  const voiceCtxRef = useRef({ screenStage, activeOrder, agreedPrice, simRunning, backendConnected, currentVoice });
-  voiceCtxRef.current = { screenStage, activeOrder, agreedPrice, simRunning, backendConnected, currentVoice };
+  const voiceCtxRef = useRef({ screenStage, activeOrder, agreedPrice, simRunning, backendConnected });
+  voiceCtxRef.current = { screenStage, activeOrder, agreedPrice, simRunning, backendConnected };
 
   const matchesFilter = (order: FeedOrder) => {
     const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk } = filterStateRef.current;
@@ -168,16 +171,16 @@ export function useDriverVM() {
     const next = !voiceCtxRef.current.simRunning;
     setSimRunning(next);
     if (next) {
-      addLog('▶ Симуляция запущена голосом');
+      addLog('▶ Симуляция запущена');
       apiService.startSimulation(1, 3000).catch((e) => addLog(`❌ Старт: ${e.message}`));
     } else {
-      addLog('⏹ Симуляция остановлена голосом');
+      addLog('⏹ Симуляция остановлена');
       apiService.stopSimulation().catch(() => {});
     }
   }, [addLog]);
 
-  const voiceHandlerRef = useRef<(text: string) => void>(() => {});
-  voiceHandlerRef.current = (text: string) => {
+  const voiceHandlerRef = useRef<(text: string) => boolean>(() => false);
+  voiceHandlerRef.current = (text: string): boolean => {
     const norm = text
       .toLowerCase()
       .replace(/[^а-яёa-z\s]/g, ' ')
@@ -186,84 +189,73 @@ export function useDriverVM() {
     const has = (...keys: string[]) => keys.some((k) => norm.includes(k));
     const { screenStage: stage, activeOrder: order, agreedPrice: price } = voiceCtxRef.current;
 
-    // Переключение голосов
-    if (has('поговорить с олег', 'переключись на олег', 'голос олег', 'включи олег')) {
-      setCurrentVoice('oleg');
-      addLog('🎙 Голос переключён на Олег');
-      return;
-    }
-
-    if (has('поговорить с оксан', 'переключись на оксан', 'голос оксан', 'включи оксан')) {
-      setCurrentVoice('oksana');
-      addLog('🎙 Голос переключён на Оксана');
-      return;
-    }
-
-    if (has('поговорить с алён', 'поговорить с ален', 'переключись на алён', 'голос алён', 'включи алён')) {
-      setCurrentVoice('alena');
-      addLog('🎙 Голос переключён на Алёна');
-      return;
-    }
-
-    if (has('поговорить с ермил', 'переключись на ермил', 'голос ермил', 'включи ермил', 'вернись к ермил')) {
-      setCurrentVoice('ermil');
-      addLog('🎙 Голос переключён на Ермил');
-      return;
-    }
-
-    if (has('симуляц', 'запусти', 'запуск')) {
-      toggleSimulation();
-      return;
-    }
-
-    if (stage === 'attention' && order) {
-      if (has('да', 'расскаж', 'слуша', 'покаж', 'хорош')) {
-        startAcceptedFlow(order, order.recommendedPrice);
-        return;
-      }
-      if (has('нет', 'позже', 'не надо', 'пассажир', 'не хочу')) {
-        setActiveOrder(null);
-        setScreenStage('feed');
-        addLog('Заказ закрыт голосом');
-        return;
-      }
-    }
-
-    if (has('ии', 'догор', 'дагор', 'догар', 'помощник', 'включ', 'ассистент')) {
+    if (has('привет', 'здравствуй', 'хай', 'хелло')) {
       setAiActive(true);
       setIsOnline(true);
       setIsFilterOpen(false);
-      addLog('ИИ активирован голосом');
-      return;
+      addLog('ИИ активирован');
+      return true;
     }
 
-    if (has('поех', 'на месте', 'начать', 'начинаем')) {
+    if (has('симуляц', 'запусти', 'запуск', 'старт симуляц')) {
+      toggleSimulation();
+      return true;
+    }
+
+    if (has('останови симуляц', 'стоп симуляц', 'выключи симуляц')) {
+      if (simRunning) {
+        toggleSimulation();
+      }
+      return true;
+    }
+
+    if (stage === 'attention' && order) {
+      if (has('да', 'расскаж', 'слуша', 'покаж', 'хорош', 'приним')) {
+        startAcceptedFlow(order, order.recommendedPrice);
+        return true;
+      }
+      if (has('нет', 'позже', 'не надо', 'пассажир', 'не хочу', 'отклон')) {
+        setActiveOrder(null);
+        setScreenStage('feed');
+        addLog('Заказ закрыт');
+        return true;
+      }
+    }
+
+    if (has('поех', 'на месте', 'начать', 'начинаем', 'старт поездк')) {
       if (stage === 'arriving') {
         setScreenStage('start_trip');
-        addLog('Голос: я на месте');
+        addLog('Я на месте');
       } else if (stage === 'start_trip') {
         playDingAndSpeak('Пристегните ремни безопасности', false);
         setScreenStage('in_trip');
-        addLog('Голос: поездка начата');
+        addLog('Поездка начата');
       }
-      return;
+      return true;
     }
 
-    if (has('заверш', 'приех', 'конц', 'останов', 'стоп', 'конец')) {
+    if (has('заверш', 'приех', 'конц', 'останов', 'стоп', 'конец', 'финиш')) {
       if (stage === 'in_trip') {
         setEarnings((p) => p + price);
         setActiveOrder(null);
         setScreenStage('feed');
         addLog(`Поездка завершена (+${price} ₽)`);
       }
-      return;
+      return true;
     }
 
-    addLog(`ℹ️ Не распознал команду: «${text}»`);
+    return false;
   };
 
   const onRecognized = useCallback((text: string) => voiceHandlerRef.current(text), []);
-  const voice = useVoice({ addLog, onRecognized, currentVoice });
+
+  // Callback для обновления голоса из useVoice (когда бэкенд вернул voiceChanged)
+  const onVoiceChanged = useCallback((newVoice: string) => {
+    currentVoiceRef.current = newVoice;
+    setCurrentVoice(newVoice);
+  }, []);
+
+  const voice = useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged });
 
   const actions = {
     setBusy: () => {
@@ -285,7 +277,7 @@ export function useDriverVM() {
       setAiActive(true);
       setIsOnline(true);
       setIsFilterOpen(false);
-      addLog('Режим ИИ активирован. Статус: Свободен');
+      addLog('Режим ИИ активирован');
     },
     acceptOffer: (price: number) => {
       if (activeOrder) startAcceptedFlow(activeOrder, price);
@@ -329,6 +321,7 @@ export function useDriverVM() {
       else await apiService.stopSimulation();
     },
     toggleMic: voice.toggleMic,
+    toggleVAD: () => setVadEnabled((prev) => !prev),
   };
 
   return {
@@ -357,6 +350,10 @@ export function useDriverVM() {
       recording: voice.recording,
       lastTranscript: voice.lastTranscript,
       currentVoice,
+      vadListening: false,
+      vadVolume: 0,
+      vadEnabled,
+      isCommandMode,
     },
     actions,
   };

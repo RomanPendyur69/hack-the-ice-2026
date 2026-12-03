@@ -7,15 +7,19 @@ interface VoiceResult {
   response?: string;
   error?: string;
   actions?: unknown[];
+  voice?: string;
+  voiceChanged?: boolean;
 }
 
 interface UseVoiceOptions {
   addLog: (msg: string, score?: number) => void;
   onRecognized: (text: string) => void;
   currentVoice?: string;
+  currentVoiceRef?: React.MutableRefObject<string>;
+  onVoiceChanged?: (newVoice: string) => void;
 }
 
-export function useVoice({ addLog, onRecognized, currentVoice }: UseVoiceOptions) {
+export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged }: UseVoiceOptions) {
   const [recording, setRecording] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -55,9 +59,23 @@ export function useVoice({ addLog, onRecognized, currentVoice }: UseVoiceOptions
           setLastTranscript(recognized);
           addLog(`🗣 Распознано: «${recognized}»`);
 
-          if (response) {
+          // Если бэкенд сообщил о смене голоса — обновляем и озвучиваем новым голосом
+          if (result.voiceChanged && result.voice) {
+            const newVoice = result.voice;
+            if (currentVoiceRef) {
+              currentVoiceRef.current = newVoice;
+            }
+            onVoiceChanged?.(newVoice);
+            addLog(`🎙 Голос переключён на ${newVoice}`);
+            if (response) {
+              addLog(`🤖 ИИ: ${response}`);
+              await playAssistantVoice(response, newVoice);
+            }
+          } else if (response) {
             addLog(`🤖 ИИ: ${response}`);
-            playAssistantVoice(response, currentVoice);
+            // Используем ref для актуального голоса
+            const voice = currentVoiceRef ? currentVoiceRef.current : 'ermil';
+            await playAssistantVoice(response, voice);
           }
 
           if (result.actions && result.actions.length > 0) {
@@ -80,7 +98,7 @@ export function useVoice({ addLog, onRecognized, currentVoice }: UseVoiceOptions
     } catch {
       addLog('❌ Нет доступа к микрофону');
     }
-  }, [recording, addLog, onRecognized, currentVoice]);
+  }, [recording, addLog, onRecognized, currentVoiceRef, onVoiceChanged]);
 
   return { recording, lastTranscript, toggleMic };
 }
