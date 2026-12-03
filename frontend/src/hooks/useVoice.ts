@@ -14,7 +14,6 @@ interface VoiceResult {
 interface UseVoiceOptions {
   addLog: (msg: string, score?: number) => void;
   onRecognized: (text: string) => void;
-  currentVoice?: string;
   currentVoiceRef?: React.MutableRefObject<string>;
   onVoiceChanged?: (newVoice: string) => void;
 }
@@ -23,9 +22,15 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
   const [recording, setRecording] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const autoStopTimerRef = useRef<number | null>(null);
 
   const toggleMic = useCallback(async () => {
+    // Если уже записываем — останавливаем вручную
     if (recording) {
+      if (autoStopTimerRef.current) {
+        window.clearTimeout(autoStopTimerRef.current);
+        autoStopTimerRef.current = null;
+      }
       mediaRecorderRef.current?.stop();
       setRecording(false);
       return;
@@ -59,7 +64,7 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
           setLastTranscript(recognized);
           addLog(`🗣 Распознано: «${recognized}»`);
 
-          // Если бэкенд сообщил о смене голоса — обновляем и озвучиваем новым голосом
+          // Если бэкенд сообщил о смене голоса
           if (result.voiceChanged && result.voice) {
             const newVoice = result.voice;
             if (currentVoiceRef) {
@@ -69,11 +74,12 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
             addLog(`🎙 Голос переключён на ${newVoice}`);
             if (response) {
               addLog(`🤖 ИИ: ${response}`);
+              // ОЗВУЧИВАЕМ НОВЫМ ГОЛОСОМ
               await playAssistantVoice(response, newVoice);
             }
           } else if (response) {
             addLog(`🤖 ИИ: ${response}`);
-            // Используем ref для актуального голоса
+            // ОЗВУЧИВАЕМ ТЕКУЩИМ ГОЛОСОМ
             const voice = currentVoiceRef ? currentVoiceRef.current : 'ermil';
             await playAssistantVoice(response, voice);
           }
@@ -95,6 +101,15 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
       setRecording(true);
       setLastTranscript('');
       addLog('🔴 Запись голоса...');
+
+      // АВТОСТОП ЧЕРЕЗ 8 СЕКУНД (чтобы не держать кнопку вечно)
+      autoStopTimerRef.current = window.setTimeout(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          mediaRecorderRef.current.stop();
+          setRecording(false);
+        }
+      }, 8000);
+
     } catch {
       addLog('❌ Нет доступа к микрофону');
     }

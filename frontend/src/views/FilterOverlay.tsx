@@ -1,160 +1,260 @@
+import { useState } from 'react';
+
 interface FilterOverlayProps {
-  isOnline: boolean;
   minPrice: number | 'custom';
   customMinPrice: string;
   maxPickupKm: number;
   maxTripKm: number;
   priceStrategy: 'drivee' | 'passenger';
   priceCorrection: string;
-  onClose: () => void;
+  unwantedWords: string[];
   onChangeMinPrice: (val: number | 'custom') => void;
   onChangeCustomMinPrice: (val: string) => void;
   onChangeMaxPickupKm: (val: number) => void;
   onChangeMaxTripKm: (val: number) => void;
   onChangePriceStrategy: (val: 'drivee' | 'passenger') => void;
   onChangePriceCorrection: (val: string) => void;
+  onAddUnwantedWord: (word: string) => void;
+  onRemoveUnwantedWord: (word: string) => void;
+  onClearUnwantedWords: () => void;
   onActivateAi: () => void;
 }
 
 export function FilterOverlay(props: FilterOverlayProps) {
+  const [customCorrection, setCustomCorrection] = useState('');
+  const [isUnwantedOpen, setIsUnwantedOpen] = useState(false);
+  const [newWord, setNewWord] = useState('');
+
+  if (isUnwantedOpen) {
+    return (
+      <div className="unwanted-screen">
+        <div className="unwanted-header">
+          <button className="back-arrow-btn" onClick={() => setIsUnwantedOpen(false)}>
+            ←
+          </button>
+          <h2 style={{ fontSize: 19, fontWeight: 700, color: '#18181b' }}>Нежелательные заказы</h2>
+        </div>
+
+        <div className="unwanted-tags-wrap">
+          {props.unwantedWords.map((word) => (
+            <button
+              key={word}
+              className="stop-tag-chip"
+              onClick={() => props.onRemoveUnwantedWord(word)}
+            >
+              <span>{word}</span>
+              <span className="x-mark">✕</span>
+            </button>
+          ))}
+        </div>
+
+        {props.unwantedWords.length > 0 && (
+          <button className="clear-all-btn" onClick={props.onClearUnwantedWords}>
+            Очистить все
+          </button>
+        )}
+
+        <form
+          className="unwanted-input-box"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newWord.trim()) return;
+            props.onAddUnwantedWord(newWord);
+            setNewWord('');
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Введите текст..."
+            value={newWord}
+            onChange={(e) => setNewWord(e.target.value)}
+          />
+          <button type="submit" className="unwanted-send-btn" aria-label="Добавить">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 6 15 12 9 18" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
-    <div className="ai-fullscreen-filter">
-      <header className="header">
-        <button className="icon-btn" onClick={props.onClose}>☰</button>
-        <div className="status-segment">
-          <span className={`seg-btn ${!props.isOnline ? 'active-busy' : ''}`}>Занят</span>
-          <span className={`seg-btn ${props.isOnline ? 'active-free' : ''}`}>Свободен</span>
-        </div>
-        <button className="icon-btn" onClick={props.onClose}>⚙️</button>
-      </header>
+    <div className="ai-right-drawer">
+      <div className="settings-title-banner">Настройки</div>
 
-      <div className="tabs-bar">
-        <span className="tab">Все</span>
-        <span className="tab active">Город</span>
-        <span className="tab">Курьер</span>
-        <span className="tab">Корп заказ</span>
-        <span className="tab tab-ai">+ ИИ</span>
+      <div>
+      <div>
+        <div className="filter-section-title">Минимальная цена, ₽</div>
+        <div className="filter-pills-row">
+          <button
+            className={`pill-btn ${props.minPrice === 0 ? 'active' : ''}`}
+            onClick={() => props.onChangeMinPrice(0)}
+          >
+            Любая
+          </button>
+          <button
+            className={`pill-btn ${props.minPrice === 'custom' ? 'active' : ''}`}
+            onClick={() => props.onChangeMinPrice('custom')}
+          >
+            Своя
+          </button>
+          <input
+            type="number"
+            value={props.minPrice === 'custom' ? props.customMinPrice : ''}
+            onFocus={() => props.onChangeMinPrice('custom')}
+            onChange={(e) => {
+              props.onChangeMinPrice('custom');
+              props.onChangeCustomMinPrice(e.target.value);
+            }}
+            className={`inline-filter-input ${props.minPrice === 'custom' ? 'active-border' : ''}`}
+          />
+        </div>
       </div>
 
-      <div className="filter-body">
-        <h2 style={{ textAlign: 'center', fontSize: 18, fontWeight: 800 }}>Настройки</h2>
-
-        <div>
-          <div className="filter-section-title">Минимальная цена</div>
-          <div className="filter-pills">
-            {[
-              { label: 'Любая', val: 0 as const },
-              { label: '200 ₽', val: 200 as const },
-              { label: '300 ₽', val: 300 as const },
-              { label: '400 ₽', val: 400 as const },
-              { label: 'Своя', val: 'custom' as const },
-            ].map((item) => (
-              <button
-                key={item.label}
-                className={`pill-btn ${props.minPrice === item.val ? 'active' : ''}`}
-                onClick={() => props.onChangeMinPrice(item.val)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          {props.minPrice === 'custom' && (
-            <input
-              type="number"
-              value={props.customMinPrice}
-              onChange={(e) => props.onChangeCustomMinPrice(e.target.value)}
-              placeholder="Введите сумму ₽"
-              style={{
-                marginTop: 8,
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 12,
-                border: '1px solid #d4d4d8',
-                fontSize: 14,
-              }}
-            />
-          )}
-        </div>
-
-        <div>
-          <div className="filter-section-title">Расстояние до подачи</div>
-          <div className="filter-pills">
-            {[
-              { label: 'До 500 м', val: 0.5 },
-              { label: 'До 1 км', val: 1 },
-              { label: 'До 3 км', val: 3 },
-              { label: 'Любое', val: 999 },
-            ].map((item) => (
-              <button
-                key={item.label}
-                className={`pill-btn ${props.maxPickupKm === item.val ? 'active' : ''}`}
-                onClick={() => props.onChangeMaxPickupKm(item.val)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div className="filter-section-title">Расстояние поездки</div>
-          <div className="filter-pills">
-            {[
-              { label: 'До 1 км', val: 1 },
-              { label: 'До 3 км', val: 3 },
-              { label: 'До 5 км', val: 5 },
-              { label: 'Любое', val: 999 },
-            ].map((item) => (
-              <button
-                key={item.label}
-                className={`pill-btn ${props.maxTripKm === item.val ? 'active' : ''}`}
-                onClick={() => props.onChangeMaxTripKm(item.val)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div className="filter-section-title">Как предложить цену</div>
-          <div className="filter-pills">
+      <div>
+        <div className="filter-section-title">Расстояние до подачи</div>
+        <div className="filter-pills-row">
+          {[
+            { label: 'Любое', val: 999 },
+            { label: '1 км', val: 1 },
+            { label: '3 км', val: 3 },
+            { label: '5 км', val: 5 },
+          ].map((item) => (
             <button
-              className={`pill-btn ${props.priceStrategy === 'drivee' ? 'active' : ''}`}
-              onClick={() => props.onChangePriceStrategy('drivee')}
+              key={item.label}
+              className={`pill-btn ${props.maxPickupKm === item.val ? 'active' : ''}`}
+              onClick={() => props.onChangeMaxPickupKm(item.val)}
             >
-              По рекомендации Drivee
+              {item.label}
             </button>
-            <button
-              className={`pill-btn ${props.priceStrategy === 'passenger' ? 'active' : ''}`}
-              onClick={() => props.onChangePriceStrategy('passenger')}
-            >
-              По цене пассажира
-            </button>
-          </div>
+          ))}
         </div>
-
-        <div>
-          <div className="filter-section-title">Корректировка</div>
-          <div className="filter-pills">
-            {['-15%', '-10%', '-5%', 'Нет', '+5%', '+10%', '+15%'].map((c) => (
-              <button
-                key={c}
-                className={`pill-btn ${props.priceCorrection === c ? 'active' : ''}`}
-                onClick={() => props.onChangePriceCorrection(c)}
-                style={{ padding: '6px 9px', fontSize: 11 }}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <button className="go-ai-btn" onClick={props.onActivateAi}>
-          <span>Поехать с ИИ</span>
-          <span>✦</span>
-        </button>
       </div>
+
+      <div>
+        <div className="filter-section-title">Расстояние поездки</div>
+        <div className="filter-pills-row">
+          {[
+            { label: 'Любое', val: 999 },
+            { label: 'До 3 км', val: 3 },
+            { label: 'До 5 км', val: 5 },
+            { label: 'До 10 км', val: 10 },
+          ].map((item) => (
+            <button
+              key={item.label}
+              className={`pill-btn ${props.maxTripKm === item.val ? 'active' : ''}`}
+              onClick={() => props.onChangeMaxTripKm(item.val)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="filter-section-title">Как предложить цену</div>
+        <div className="filter-pills-row">
+          <button
+            className={`pill-btn ${props.priceStrategy === 'drivee' ? 'active' : ''}`}
+            onClick={() => props.onChangePriceStrategy('drivee')}
+          >
+            По рекомендации Drivee
+          </button>
+          <button
+            className={`pill-btn ${props.priceStrategy === 'passenger' ? 'active' : ''}`}
+            onClick={() => props.onChangePriceStrategy('passenger')}
+          >
+            По цене пассажира
+          </button>
+        </div>
+      </div>
+
+        <div className="filter-section-title">Корректировка, %</div>
+        <div className="filter-pills-row">
+          <button
+            className={`pill-btn ${props.priceCorrection === 'Нет' ? 'active' : ''}`}
+            onClick={() => props.onChangePriceCorrection('Нет')}
+          >
+            Нет
+          </button>
+          <button
+            className={`pill-btn ${props.priceCorrection === 'Своя' ? 'active' : ''}`}
+            onClick={() => props.onChangePriceCorrection('Своя')}
+          >
+            Своя
+          </button>
+          <input
+            type="text"
+            value={props.priceCorrection === 'Своя' && customCorrection ? `${customCorrection}%` : ''}
+            onFocus={(e) => {
+              props.onChangePriceCorrection('Своя');
+              const input = e.currentTarget;
+              requestAnimationFrame(() => {
+                if (input.value.endsWith('%')) {
+                  const pos = input.value.length - 1;
+                  input.setSelectionRange(pos, pos);
+                }
+              });
+            }}
+            onClick={(e) => {
+              const input = e.currentTarget;
+              if (input.value.endsWith('%') && input.selectionStart === input.value.length) {
+                const pos = input.value.length - 1;
+                input.setSelectionRange(pos, pos);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Backspace' && customCorrection) {
+                const input = e.currentTarget;
+                if (input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
+                  e.preventDefault();
+                  const next = customCorrection.slice(0, -1);
+                  setCustomCorrection(next === '+' || next === '-' ? '' : next);
+                }
+              }
+            }}
+            onChange={(e) => {
+              props.onChangePriceCorrection('Своя');
+              const input = e.currentTarget;
+              let raw = input.value.replace(/%/g, '').replace(/[^0-9+-]/g, '');
+              if (raw === '' || raw === '+') {
+                setCustomCorrection('');
+                return;
+              }
+              if (raw === '-') {
+                if (customCorrection.length > 1) {
+                  setCustomCorrection('');
+                } else {
+                  setCustomCorrection('-');
+                  requestAnimationFrame(() => input.setSelectionRange(1, 1));
+                }
+                return;
+              }
+              const sign = raw.startsWith('-') ? '-' : '+';
+              const digits = raw.replace(/[+-]/g, '');
+              const formatted = digits ? `${sign}${digits}` : '';
+              setCustomCorrection(formatted);
+              requestAnimationFrame(() => {
+                input.setSelectionRange(formatted.length, formatted.length);
+              });
+            }}
+            className={`inline-filter-input ${props.priceCorrection === 'Своя' ? 'active-border' : ''}`}
+          />
+        </div>
+      </div>
+
+      <button
+        className={`unwanted-btn ${props.unwantedWords.length > 0 ? 'has-words' : ''}`}
+        onClick={() => setIsUnwantedOpen(true)}
+      >
+        Нежелательные заказы
+      </button>
+
+      <button className="go-ai-btn" onClick={props.onActivateAi}>
+        <span>Поехать с ИИ</span>
+        <span>✦</span>
+      </button>
     </div>
   );
 }

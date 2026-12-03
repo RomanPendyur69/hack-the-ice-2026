@@ -7,12 +7,13 @@ import { OrderScorerService } from '../order-scorer/order-scorer.service';
 import { SimulationGateway } from './simulation.gateway';
 
 interface OrderRecord {
+  client: string;
   fromAddr: string;
   toAddr: string;
   distanceKm: number;
   passengerPrice: number;
   pickupTimeMin: number;
-  isRelocation: boolean;
+  comment: string;
   metadata: string;
 }
 
@@ -22,7 +23,7 @@ export class SimulationService implements OnModuleInit {
   private orders: OrderRecord[] = [];
   private isRunning = false;
   private currentDriverId = 1;
-  private intervalMs = 5000;
+  private intervalMs = 15000; // ИЗМЕНЕНО: По умолчанию 15 секунд между заказами
 
   constructor(
     private prisma: PrismaService,
@@ -44,17 +45,6 @@ export class SimulationService implements OnModuleInit {
     return Math.min(100, Math.round(50 + (score - 50) / 15));
   }
 
-  private buildComment(metadata: string): string {
-    try {
-      const m = JSON.parse(metadata || '{}');
-      if (m.weight && m.weight >= 20) return 'Багаж / тяжёлый груз';
-      if (m.child) return 'Нужно детское кресло';
-      return '';
-    } catch {
-      return '';
-    }
-  }
-
   private buildReason(decision: string, order: OrderRecord, id: number, recPrice: number): string {
     const route = `${order.fromAddr} → ${order.toAddr}`;
     if (decision === 'TAKE') {
@@ -74,11 +64,7 @@ export class SimulationService implements OnModuleInit {
         columns: true,
         skip_empty_lines: true,
         cast: (value: string, context: any) => {
-          if (
-            context.column === 'distanceKm' ||
-            context.column === 'passengerPrice' ||
-            context.column === 'pickupTimeMin'
-          ) {
+          if (['distanceKm', 'passengerPrice', 'pickupTimeMin'].includes(context.column)) {
             return parseFloat(value);
           }
           if (context.column === 'isRelocation') {
@@ -100,7 +86,7 @@ export class SimulationService implements OnModuleInit {
     }
 
     this.currentDriverId = driverId || 1;
-    this.intervalMs = intervalMs || 5000;
+    this.intervalMs = intervalMs || 15000; // ИЗМЕНЕНО: 15 секунд по умолчанию
     this.isRunning = true;
 
     await this.loadOrders();
@@ -135,7 +121,7 @@ export class SimulationService implements OnModuleInit {
           distanceKm: orderData.distanceKm,
           passengerPrice: orderData.passengerPrice,
           pickupTimeMin: orderData.pickupTimeMin,
-          isRelocation: orderData.isRelocation,
+          isRelocation: false,
           metadata: orderData.metadata ? JSON.parse(orderData.metadata) : null,
         },
       });
@@ -154,7 +140,6 @@ export class SimulationService implements OnModuleInit {
           ? Math.round(orderData.passengerPrice * 1.2)
           : orderData.passengerPrice;
       const reason = this.buildReason(decision, orderData, order.id, recPrice);
-      const comment = this.buildComment(orderData.metadata);
 
       this.gateway.sendLog({
         orderId: order.id,
@@ -171,13 +156,20 @@ export class SimulationService implements OnModuleInit {
 
         this.gateway.sendOrder({
           id: order.id,
+          client: orderData.client || 'Пассажир',
           fromAddr: orderData.fromAddr,
           toAddr: orderData.toAddr,
           distanceKm: orderData.distanceKm,
           passengerPrice: orderData.passengerPrice,
           recommendedPrice: recPrice,
+          pickupDistKm: Math.round((Math.random() * 1.5 + 0.5) * 10) / 10,
           pickupTimeMin: orderData.pickupTimeMin,
-          comment,
+          tripTimeMin: Math.round(orderData.distanceKm * 2),
+          pickupDistText: `~${orderData.pickupTimeMin} мин`,
+          rating: (4.5 + Math.random() * 0.5).toFixed(1),
+          reviews: Math.floor(Math.random() * 500) + 10,
+          payment: 'Перевод',
+          comment: orderData.comment || '',
           score: score0100,
           decision,
         });
