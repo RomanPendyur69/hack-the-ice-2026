@@ -86,7 +86,7 @@ export class SimulationService implements OnModuleInit {
     }
 
     this.currentDriverId = driverId || 1;
-    this.intervalMs = intervalMs || 15000; // ИЗМЕНЕНО: 15 секунд по умолчанию
+    this.intervalMs = intervalMs || 10000;
     this.isRunning = true;
 
     await this.loadOrders();

@@ -100,7 +100,6 @@ export default function App() {
         ))}
       </div>
 
-      {/* Плавающий микрофон, который теперь реально вызывает наш toggleMic */}
       {state.aiActive && (
         <div
           className={`floating-car-badge ${state.recording ? 'listening' : ''}`}
@@ -177,7 +176,9 @@ export default function App() {
         />
       )}
 
-      {state.activeOrder && (
+      {state.activeOrder &&
+        state.screenStage !== 'negotiating' &&
+        state.screenStage !== 'ask_details' && (
         <TripSheets
           stage={state.screenStage}
           order={state.activeOrder}
