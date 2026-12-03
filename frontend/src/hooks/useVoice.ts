@@ -47,13 +47,13 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const audioBlob = new Blob(chunks, { type: 'audio/webm' });
-        addLog('🎤 Отправка голосовой команды...');
+        addLog('Отправка голосовой команды...');
 
         try {
           const result: VoiceResult = await apiService.sendVoice(audioBlob);
 
           if (result.error) {
-            addLog(` ${result.error}`);
+            addLog(`Ошибка: ${result.error}`);
             return;
           }
 
@@ -63,16 +63,16 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
           setLastTranscript(recognized);
 
           if (!recognized) {
-            addLog(' Пустой результат STT, игнорирую');
+            addLog('Пустой результат STT');
             return;
           }
 
-          addLog(` Распознано: «${recognized}»`);
+          addLog(`Распознано: «${recognized}»`);
 
           const handledLocally = onRecognized(recognized);
 
           if (handledLocally) {
-            addLog(' Команда обработана локально');
+            addLog('Команда обработана локально');
             return;
           }
 
@@ -82,22 +82,51 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
               currentVoiceRef.current = newVoice;
             }
             onVoiceChanged?.(newVoice);
-            addLog(`🎙 Голос переключён на ${newVoice}`);
+            addLog(`Голос переключён на ${newVoice}`);
             if (response) {
-              addLog(` ИИ: ${response}`);
+              addLog(`ИИ: ${response}`);
               await playAssistantVoice(response, newVoice);
             }
           } else if (response) {
-            addLog(` ИИ: ${response}`);
+            addLog(`ИИ: ${response}`);
             const voice = currentVoiceRef ? currentVoiceRef.current : 'ermil';
+
+            const responseUpper = response.toUpperCase();
+
+            if (responseUpper.includes('НАЧАТЬ ПОЕЗДКУ')) {
+              addLog('GPT команда: Начать поездку');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'start_trip' }));
+            } else if (responseUpper.includes('Я НА МЕСТЕ')) {
+              addLog('GPT команда: Я на месте');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'arrived' }));
+            } else if (responseUpper.includes('ЗАВЕРШИТЬ ПОЕЗДКУ')) {
+              addLog('GPT команда: Завершить поездку');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'finish_trip' }));
+            } else if (responseUpper.includes('ОТМЕНИТЬ ПОЕЗДКУ')) {
+              addLog('GPT команда: Отменить поездку');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'cancel_trip' }));
+            } else if (responseUpper.includes('ПОЗВОНИТЬ КЛИЕНТУ')) {
+              addLog('GPT команда: Позвонить клиенту');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'call_client' }));
+            } else if (responseUpper.includes('ОТКРЫТЬ НАВИГАТОР')) {
+              addLog('GPT команда: Открыть навигатор');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'open_navigation' }));
+            } else if (responseUpper.includes('НАЧАТЬ СИМУЛЯЦИЮ') || responseUpper.includes('СИМУЛЯЦИЯ НАЧАТА') || responseUpper.includes('ЗАПУСТИТЬ СИМУЛЯЦИЮ')) {
+              addLog('GPT команда: Начать симуляцию');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'start_simulation' }));
+            } else if (responseUpper.includes('ОСТАНОВИТЬ СИМУЛЯЦИЮ') || responseUpper.includes('СИМУЛЯЦИЯ ОСТАНОВЛЕНА') || responseUpper.includes('ПРЕКРАТИТЬ СИМУЛЯЦИЮ')) {
+              addLog('GPT команда: Остановить симуляцию');
+              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'stop_simulation' }));
+            }
+
             await playAssistantVoice(response, voice);
           }
 
           if (result.actions && result.actions.length > 0) {
-            addLog(` Действий: ${result.actions.length}`);
+            addLog(`Действий: ${result.actions.length}`);
           }
         } catch (err: any) {
-          addLog(` Ошибка голоса: ${err.message}`);
+          addLog(`Ошибка голоса: ${err.message}`);
         }
       };
 
@@ -105,7 +134,7 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
       mediaRecorderRef.current = recorder;
       setRecording(true);
       setLastTranscript('');
-      addLog(' Запись голоса...');
+      addLog('Запись голоса...');
 
       autoStopTimerRef.current = window.setTimeout(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
@@ -115,7 +144,7 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
       }, 8000);
 
     } catch {
-      addLog(' Нет доступа к микрофону');
+      addLog('Нет доступа к микрофону');
     }
   }, [recording, addLog, onRecognized, currentVoiceRef, onVoiceChanged]);
 
