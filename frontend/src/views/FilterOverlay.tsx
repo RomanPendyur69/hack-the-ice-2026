@@ -94,7 +94,6 @@ export function FilterOverlay(props: FilterOverlayProps) {
       <div className="settings-title-banner">Настройки</div>
 
       <div>
-      <div>
         <div className="filter-section-title">Минимальная цена, ₽</div>
         <div className="filter-pills-row">
           <button
@@ -122,7 +121,7 @@ export function FilterOverlay(props: FilterOverlayProps) {
         </div>
       </div>
 
-      <div>
+      <div style={{ marginTop: 10 }}>
         <div className="filter-section-title">Расстояние до подачи</div>
         <div className="filter-pills-row">
           {[
@@ -142,7 +141,7 @@ export function FilterOverlay(props: FilterOverlayProps) {
         </div>
       </div>
 
-      <div>
+      <div style={{ marginTop: 10 }}>
         <div className="filter-section-title">Расстояние поездки</div>
         <div className="filter-pills-row">
           {[
@@ -162,7 +161,7 @@ export function FilterOverlay(props: FilterOverlayProps) {
         </div>
       </div>
 
-      <div>
+      <div style={{ marginTop: 10 }}>
         <div className="filter-section-title">Как предложить цену</div>
         <div className="filter-pills-row">
           <button
@@ -180,6 +179,7 @@ export function FilterOverlay(props: FilterOverlayProps) {
         </div>
       </div>
 
+      <div style={{ marginTop: 10 }}>
         <div className="filter-section-title">Корректировка, %</div>
         <div className="filter-pills-row">
           <button
@@ -263,7 +263,9 @@ export function FilterOverlay(props: FilterOverlayProps) {
 
       <button className="go-ai-btn" onClick={props.onActivateAi}>
         <span>Поехать с ИИ</span>
-        <span>✦</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#2f353b">
+          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+        </svg>
       </button>
     </div>
   );

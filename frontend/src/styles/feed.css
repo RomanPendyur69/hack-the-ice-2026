@@ -285,10 +285,10 @@
 
 .floating-car-badge {
   position: fixed;
-  bottom: 148px;
-  right: max(10px, calc(50% - 196px));
-  width: 44px;
-  height: 44px;
+  bottom: 142px;
+  right: max(8px, calc(50% - 198px));
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: linear-gradient(145deg, #9ce82c, #69c914);
   color: #ffffff;

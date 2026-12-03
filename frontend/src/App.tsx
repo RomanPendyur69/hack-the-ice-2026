@@ -124,13 +124,13 @@ export default function App() {
         ))}
       </div>
 
-      {state.aiActive && (
+      {!state.isFilterOpen && (
         <div
           className={`floating-car-badge ${isMicListening ? 'listening' : ''}`}
           onClick={() => setIsMicListening((prev) => !prev)}
           aria-label="Голосовой помощник"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="9" y="2" width="6" height="11" rx="3" fill="#ffffff" />
             <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
             <line x1="12" y1="18" x2="12" y2="22" />
