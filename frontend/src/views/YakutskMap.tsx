@@ -120,7 +120,7 @@ export function YakutskMap({ mode, order }: { mode: 'offer' | 'new_order' | 'tri
         </>
       )}
 
-      <svg viewBox="0 0 390 520" style={{ width: '100%', height: '100%', objectFit: 'cover' }}>
+            <svg viewBox="0 0 390 520" preserveAspectRatio="xMidYMid slice" style={{ width: '100%', height: '100%', objectFit: 'cover' }}>
         <path d="M0,40 L110,60 L90,150 L0,140 Z" fill="#D5E8C4" />
         <path d="M290,180 L390,170 L390,260 L300,250 Z" fill="#D5E8C4" />
         <path d="M120,0 L240,0 L220,70 L110,50 Z" fill="#D5E8C4" />
