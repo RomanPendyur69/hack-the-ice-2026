@@ -9,21 +9,29 @@ export function useDriverVM() {
   const stageTimerRef = useRef<number | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
 
-  // Статусы интерфейса
+  const [unwantedWords, setUnwantedWords] = useState<string[]>([
+    'собака',
+    'колесо',
+    'дети',
+    'лестница',
+    'от двери до двери',
+    'прикурить',
+    'подкачка',
+    'бустер',
+  ]);
+
   const [isOnline, setIsOnline] = useState(true);
   const [aiActive, setAiActive] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('city');
 
-  // Фильтры ИИ
-  const [minPrice, setMinPrice] = useState<number | 'custom'>(300);
-  const [customMinPrice, setCustomMinPrice] = useState('350');
-  const [maxPickupKm, setMaxPickupKm] = useState<number>(1);
-  const [maxTripKm, setMaxTripKm] = useState<number>(3);
+  const [minPrice, setMinPrice] = useState<number | 'custom'>('custom');
+  const [customMinPrice, setCustomMinPrice] = useState('');
+  const [maxPickupKm, setMaxPickupKm] = useState<number>(3);
+  const [maxTripKm, setMaxTripKm] = useState<number>(5);
   const [priceStrategy, setPriceStrategy] = useState<'drivee' | 'passenger'>('drivee');
-  const [priceCorrection, setPriceCorrection] = useState('-10%');
+  const [priceCorrection, setPriceCorrection] = useState('Нет');
 
-  // Заказы и активная поездка
   const [orders, setOrders] = useState<FeedOrder[]>(INITIAL_ORDERS);
   const [screenStage, setScreenStage] = useState<ScreenStage>('feed');
   const [activeOrder, setActiveOrder] = useState<FeedOrder | null>(null);
@@ -32,7 +40,6 @@ export function useDriverVM() {
   const [manualOfferPrice, setManualOfferPrice] = useState('');
   const [earnings, setEarnings] = useState(0);
 
-  // Симулятор и логи
   const [showSimulator, setShowSimulator] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -42,18 +49,26 @@ export function useDriverVM() {
     setLogs((prev) => [{ ts, msg, score }, ...prev]);
   };
 
-  // Ссылка на актуальные фильтры для Socket.IO (без переподключения при кликах)
-  const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings });
-  filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings };
+ const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords });
+filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords };
 
   const matchesFilter = (order: FeedOrder) => {
-    const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk } = filterStateRef.current;
+    const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk, unwantedWords: badWords } =
+      filterStateRef.current;
     const effectiveMin = mp === 'custom' ? Number(cmp || 0) : Number(mp);
     if (effectiveMin > 0 && order.recommendedPrice < effectiveMin) return false;
     if (mpk !== 999 && order.pickupDistKm > mpk) return false;
     if (mtk !== 999 && order.distanceKm > mtk) return false;
+
+    if (order.comment && badWords.length > 0) {
+      const lowerComment = order.comment.toLowerCase();
+      const hasBadWord = badWords.some((w) => lowerComment.includes(w.toLowerCase()));
+      if (hasBadWord) return false;
+    }
+
     return true;
   };
+
 
   const startAcceptedFlow = (order: FeedOrder, finalPrice: number) => {
     setActiveOrder(order);
@@ -78,13 +93,11 @@ export function useDriverVM() {
       return;
     }
 
-    // Сценарий 3: не подходит под фильтр -> игнорируем
     if (!matchesFilter(order)) {
       addLog(`[ИГНОР] Заказ #${order.id} не подходит под фильтр`);
       return;
     }
 
-    // Сценарий 2: есть комментарий -> требует внимания водителя
     if (order.comment && order.comment.trim().length > 0) {
       setActiveOrder(order);
       setAgreedPrice(order.recommendedPrice);
@@ -96,14 +109,12 @@ export function useDriverVM() {
       return;
     }
 
-    // Сценарий 1: подходит и без комментария -> авто-предложение
     addLog(`[АВТО] Предложена цена ${order.recommendedPrice} ₽`, order.score);
     setTimeout(() => {
       startAcceptedFlow(order, order.recommendedPrice);
     }, 900);
   };
 
-  // Подключение к Socket.IO один раз при старте
   useEffect(() => {
     let isMounted = true;
 
@@ -141,6 +152,7 @@ export function useDriverVM() {
             payment: 'Перевод',
             comment: ord.comment || '',
             score: ord.score || 85,
+            createdAt: Date.now(),
           };
           processIncomingOrder(mapped);
         });
@@ -167,8 +179,17 @@ export function useDriverVM() {
     };
   }, []);
 
-  // Действия (Controller API для View)
   const actions = {
+    addUnwantedWord: (word: string) => {
+  const trimmed = word.trim().toLowerCase();
+  if (!trimmed) return;
+  setUnwantedWords((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+},
+removeUnwantedWord: (word: string) => {
+  setUnwantedWords((prev) => prev.filter((w) => w !== word));
+},
+clearUnwantedWords: () => setUnwantedWords([]),
+
     setBusy: () => {
       setIsOnline(false);
       setAiActive(false);
@@ -246,6 +267,7 @@ export function useDriverVM() {
       maxTripKm,
       priceStrategy,
       priceCorrection,
+      unwantedWords,
       orders,
       screenStage,
       activeOrder,

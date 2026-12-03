@@ -49,6 +49,7 @@ export function SimulatorModal({
                 payment: 'Перевод',
                 comment: '',
                 score: 94,
+                createdAt: Date.now(),
               })
             }
           >
@@ -72,10 +73,11 @@ export function SimulatorModal({
                 tripTimeMin: 10,
                 pickupDistText: '~900 м',
                 rating: '4.9',
-                reviews: 405,
+                reviews: 53,
                 payment: 'Перевод',
                 comment: 'От двери до двери, Забрать заказ',
                 score: 86,
+                createdAt: Date.now(),
               })
             }
           >
@@ -99,10 +101,11 @@ export function SimulatorModal({
                 tripTimeMin: 18,
                 pickupDistText: '~2,4 км',
                 rating: '4.7',
-                reviews: 112,
+                reviews: 53,
                 payment: 'Наличные',
                 comment: '',
                 score: 35,
+                createdAt: Date.now(),
               })
             }
           >

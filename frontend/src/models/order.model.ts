@@ -14,10 +14,11 @@ export interface FeedOrder {
   tripTimeMin: number;
   pickupDistText: string;
   rating: string;
-  reviews: number;
+  reviews: string | number;
   payment: string;
   comment?: string;
   score: number;
+  createdAt: number;
 }
 
 export interface LogEntry {
@@ -39,11 +40,12 @@ export const INITIAL_ORDERS: FeedOrder[] = [
     pickupTimeMin: 2,
     tripTimeMin: 7,
     pickupDistText: '~500 м',
-    rating: '4.9',
-    reviews: 933,
+    rating: '4,9',
+    reviews: '933',
     payment: 'Перевод',
     comment: 'С остановки',
     score: 62,
+    createdAt: Date.now(),
   },
   {
     id: 102,
@@ -58,10 +60,11 @@ export const INITIAL_ORDERS: FeedOrder[] = [
     tripTimeMin: 12,
     pickupDistText: '~1,0 км',
     rating: '5',
-    reviews: 304,
+    reviews: '3,0к',
     payment: 'Перевод',
     comment: '',
     score: 88,
+    createdAt: Date.now() - 65000,
   },
   {
     id: 103,
@@ -75,10 +78,11 @@ export const INITIAL_ORDERS: FeedOrder[] = [
     pickupTimeMin: 5,
     tripTimeMin: 8,
     pickupDistText: '~1,1 км',
-    rating: '4.8',
-    reviews: 356,
+    rating: '4,8',
+    reviews: '356',
     payment: 'Перевод',
     comment: '',
     score: 75,
+    createdAt: Date.now() - 185000,
   },
 ];
