@@ -380,3 +380,11 @@
   background: #edeef0;
   color: #2589e8;
 }
+
+.orders-feed {
+  scrollbar-width: none;
+}
+
+.orders-feed::-webkit-scrollbar {
+  display: none;
+}

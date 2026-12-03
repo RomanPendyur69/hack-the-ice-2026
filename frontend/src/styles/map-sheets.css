@@ -130,19 +130,31 @@
   gap: 8px;
 }
 
-.map-screen {
-  position: fixed;
+.map-screen-overlay {
+  position: absolute;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 412px;
-  height: 100vh;
-  background: #f3efe6;
-  z-index: 35;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background: #f4f5f7;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.map-screen-overlay > div:first-child {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+  pointer-events: none;
+}
+
+.map-screen-overlay > div:first-child svg {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .map-top-title {
@@ -188,6 +200,7 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   z-index: 5;
 }
+
 .map-nav-row {
   position: relative;
   display: flex;
@@ -197,38 +210,43 @@
   z-index: 10;
 }
 
-.nav-pill-dark {
-  background: #2c3038;
+.nav-pill-btn {
+  background: #2c3137;
   color: #ffffff;
-  padding: 10px 16px;
+  padding: 10px 18px;
   border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  border: none;
+  cursor: pointer;
 }
 
 .shield-circle-btn {
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  font-size: 18px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  border: none;
+  cursor: pointer;
 }
 
 .bottom-sheet {
   position: relative;
   background: #ffffff;
-  border-radius: 22px 22px 0 0;
-  padding: 16px 16px 22px;
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.12);
+  border-radius: 20px;
+  margin: 0 8px 12px;
+  padding: 14px 14px 16px;
+  box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.1);
   z-index: 10;
+  flex-shrink: 0;
   animation: slideUpSheet 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -247,15 +265,14 @@
 }
 
 .phone-circle-green {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  background: #84e320;
+  background: #9ce82c;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -293,13 +310,13 @@
 
 .sheet-btn-blue {
   width: 100%;
-  padding: 15px;
+  padding: 14px;
   border-radius: 14px;
   border: none;
-  background: #1d9bf0;
+  background: #0d8ee8;
   color: #ffffff;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 500;
   cursor: pointer;
   margin-top: 14px;
 }
@@ -309,25 +326,12 @@
   padding: 15px;
   border-radius: 14px;
   border: none;
-  background: #27272a;
-  color: #b8f53d;
+  background: #84e320;
+  color: #18181b;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 14px;
-}
-
-.sheet-btn-gray {
-  width: 100%;
-  padding: 13px;
-  border-radius: 14px;
-  border: none;
-  background: #f4f5f7;
-  color: #18181b;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 10px;
 }
 
 .unwanted-screen {
@@ -490,4 +494,61 @@
   gap: 10px !important;
   margin-top: auto !important;
   margin-bottom: 18px !important;
+}
+
+.custom-split-box {
+  flex: 2;
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+  border: 1.5px solid #d1d5db;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.custom-split-box.active {
+  border-color: #a7f432;
+}
+
+.custom-split-btn {
+  flex: 1;
+  border: none;
+  border-right: 1px solid #d1d5db;
+  border-radius: 0 9px 9px 0;
+  background: #f2f3f5;
+  color: #18181b;
+  padding: 6px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.custom-split-box.active .custom-split-btn {
+  background: #a7f432;
+  border-right-color: #a7f432;
+  font-weight: 700;
+}
+
+.custom-split-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #18181b;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.custom-split-input::-webkit-outer-spin-button,
+.custom-split-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }

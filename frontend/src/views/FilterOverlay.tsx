@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 
 interface FilterOverlayProps {
   minPrice: number | 'custom';
@@ -23,6 +23,9 @@ interface FilterOverlayProps {
 export function FilterOverlay(props: FilterOverlayProps) {
   const [customCorrection, setCustomCorrection] = useState('');
   const [isUnwantedOpen, setIsUnwantedOpen] = useState(false);
+  const minPriceInputRef = useRef<HTMLInputElement>(null);
+  const correctionInputRef = useRef<HTMLInputElement>(null);
+
   const [newWord, setNewWord] = useState('');
 
   if (isUnwantedOpen) {
@@ -102,22 +105,28 @@ export function FilterOverlay(props: FilterOverlayProps) {
           >
             Любая
           </button>
-          <button
-            className={`pill-btn ${props.minPrice === 'custom' ? 'active' : ''}`}
-            onClick={() => props.onChangeMinPrice('custom')}
-          >
-            Своя
-          </button>
-          <input
-            type="number"
-            value={props.minPrice === 'custom' ? props.customMinPrice : ''}
-            onFocus={() => props.onChangeMinPrice('custom')}
-            onChange={(e) => {
-              props.onChangeMinPrice('custom');
-              props.onChangeCustomMinPrice(e.target.value);
-            }}
-            className={`inline-filter-input ${props.minPrice === 'custom' ? 'active-border' : ''}`}
-          />
+          <div className={`custom-split-box ${props.minPrice === 'custom' ? 'active' : ''}`}>
+            <button
+              className="custom-split-btn"
+              onClick={() => {
+                props.onChangeMinPrice('custom');
+                minPriceInputRef.current?.focus();
+              }}
+            >
+              Своя
+            </button>
+            <input
+              ref={minPriceInputRef}
+              type="number"
+              value={props.minPrice === 'custom' ? props.customMinPrice : ''}
+              onFocus={() => props.onChangeMinPrice('custom')}
+              onChange={(e) => {
+                props.onChangeMinPrice('custom');
+                props.onChangeCustomMinPrice(e.target.value);
+              }}
+              className="custom-split-input"
+            />
+          </div>
         </div>
       </div>
 
@@ -188,69 +197,75 @@ export function FilterOverlay(props: FilterOverlayProps) {
           >
             Нет
           </button>
-          <button
-            className={`pill-btn ${props.priceCorrection === 'Своя' ? 'active' : ''}`}
-            onClick={() => props.onChangePriceCorrection('Своя')}
-          >
-            Своя
-          </button>
-          <input
-            type="text"
-            value={props.priceCorrection === 'Своя' && customCorrection ? `${customCorrection}%` : ''}
-            onFocus={(e) => {
-              props.onChangePriceCorrection('Своя');
-              const input = e.currentTarget;
-              requestAnimationFrame(() => {
-                if (input.value.endsWith('%')) {
+          <div className={`custom-split-box ${props.priceCorrection === 'Своя' ? 'active' : ''}`}>
+            <button
+              className="custom-split-btn"
+              onClick={() => {
+                props.onChangePriceCorrection('Своя');
+                correctionInputRef.current?.focus();
+              }}
+            >
+              Своя
+            </button>
+            <input
+              ref={correctionInputRef}
+              type="text"
+              value={props.priceCorrection === 'Своя' && customCorrection ? `${customCorrection}%` : ''}
+              onFocus={(e) => {
+                props.onChangePriceCorrection('Своя');
+                const input = e.currentTarget;
+                requestAnimationFrame(() => {
+                  if (input.value.endsWith('%')) {
+                    const pos = input.value.length - 1;
+                    input.setSelectionRange(pos, pos);
+                  }
+                });
+              }}
+              onClick={(e) => {
+                const input = e.currentTarget;
+                if (input.value.endsWith('%') && input.selectionStart === input.value.length) {
                   const pos = input.value.length - 1;
                   input.setSelectionRange(pos, pos);
                 }
-              });
-            }}
-            onClick={(e) => {
-              const input = e.currentTarget;
-              if (input.value.endsWith('%') && input.selectionStart === input.value.length) {
-                const pos = input.value.length - 1;
-                input.setSelectionRange(pos, pos);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && customCorrection) {
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && customCorrection) {
+                  const input = e.currentTarget;
+                  if (input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
+                    e.preventDefault();
+                    const next = customCorrection.slice(0, -1);
+                    setCustomCorrection(next === '+' || next === '-' ? '' : next);
+                  }
+                }
+              }}
+              onChange={(e) => {
+                props.onChangePriceCorrection('Своя');
                 const input = e.currentTarget;
-                if (input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
-                  e.preventDefault();
-                  const next = customCorrection.slice(0, -1);
-                  setCustomCorrection(next === '+' || next === '-' ? '' : next);
-                }
-              }
-            }}
-            onChange={(e) => {
-              props.onChangePriceCorrection('Своя');
-              const input = e.currentTarget;
-              let raw = input.value.replace(/%/g, '').replace(/[^0-9+-]/g, '');
-              if (raw === '' || raw === '+') {
-                setCustomCorrection('');
-                return;
-              }
-              if (raw === '-') {
-                if (customCorrection.length > 1) {
+                let raw = input.value.replace(/%/g, '').replace(/[^0-9+-]/g, '');
+                if (raw === '' || raw === '+') {
                   setCustomCorrection('');
-                } else {
-                  setCustomCorrection('-');
-                  requestAnimationFrame(() => input.setSelectionRange(1, 1));
+                  return;
                 }
-                return;
-              }
-              const sign = raw.startsWith('-') ? '-' : '+';
-              const digits = raw.replace(/[+-]/g, '');
-              const formatted = digits ? `${sign}${digits}` : '';
-              setCustomCorrection(formatted);
-              requestAnimationFrame(() => {
-                input.setSelectionRange(formatted.length, formatted.length);
-              });
-            }}
-            className={`inline-filter-input ${props.priceCorrection === 'Своя' ? 'active-border' : ''}`}
-          />
+                if (raw === '-') {
+                  if (customCorrection.length > 1) {
+                    setCustomCorrection('');
+                  } else {
+                    setCustomCorrection('-');
+                    requestAnimationFrame(() => input.setSelectionRange(1, 1));
+                  }
+                  return;
+                }
+                const sign = raw.startsWith('-') ? '-' : '+';
+                const digits = raw.replace(/[+-]/g, '');
+                const formatted = digits ? `${sign}${digits}` : '';
+                setCustomCorrection(formatted);
+                requestAnimationFrame(() => {
+                  input.setSelectionRange(formatted.length, formatted.length);
+                });
+              }}
+              className="custom-split-input"
+            />
+          </div>
         </div>
       </div>
 
