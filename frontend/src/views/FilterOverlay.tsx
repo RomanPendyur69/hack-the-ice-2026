@@ -29,10 +29,20 @@ export function FilterOverlay(props: FilterOverlayProps) {
     return (
       <div className="unwanted-screen">
         <div className="unwanted-header">
-          <button className="back-arrow-btn" onClick={() => setIsUnwantedOpen(false)}>
-            ←
+          <button
+            className="back-arrow-btn"
+            style={{ padding: 0, display: 'inline-flex', alignItems: 'center' }}
+            onClick={() => setIsUnwantedOpen(false)}
+            aria-label="Назад"
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#383d42" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="11 6 5 12 11 18" />
+            </svg>
           </button>
-          <h2 style={{ fontSize: 19, fontWeight: 700, color: '#18181b' }}>Нежелательные заказы</h2>
+          <h2 style={{ fontSize: 21, fontWeight: 500, color: '#383d42', letterSpacing: '-0.01em', lineHeight: 1, margin: 0 }}>
+            Нежелательные заказы
+          </h2>
         </div>
 
         <div className="unwanted-tags-wrap">
