@@ -176,9 +176,7 @@ export default function App() {
         />
       )}
 
-      {state.activeOrder &&
-        state.screenStage !== 'negotiating' &&
-        state.screenStage !== 'ask_details' && (
+      {state.activeOrder && (
         <TripSheets
           stage={state.screenStage}
           order={state.activeOrder}

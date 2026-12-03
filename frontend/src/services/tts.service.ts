@@ -10,15 +10,22 @@ function stopCurrent() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-function speakBrowserFallback(text: string) {
-  if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ru-RU';
-  u.rate = 1.05;
-  window.speechSynthesis.speak(u);
+function speakBrowserFallback(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!('speechSynthesis' in window)) {
+      resolve();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    u.rate = 1.05;
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    window.speechSynthesis.speak(u);
+    setTimeout(() => resolve(), 3000);
+  });
 }
 
-/** Живой голос SpeechKit TTS через бэк; фолбэк — браузерный синтез. */
 export async function playAssistantVoice(text: string, voice?: string): Promise<void> {
   stopCurrent();
   if (!text) return;
@@ -29,13 +36,14 @@ export async function playAssistantVoice(text: string, voice?: string): Promise<
     const audio = new Audio(url);
     currentAudio = audio;
 
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve) => {
       audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.onerror = () => { URL.revokeObjectURL(url); reject(new Error('audio play failed')); };
-      audio.play().catch(reject);
+      audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.play().catch(() => resolve());
+      setTimeout(() => resolve(), 5000);
     });
   } catch {
-    speakBrowserFallback(text);
+    await speakBrowserFallback(text);
   }
 }
 

@@ -1,13 +1,5 @@
 export type Tab = 'all' | 'city' | 'courier' | 'corp';
-export type ScreenStage =
-  | 'feed'
-  | 'attention'
-  | 'negotiating'
-  | 'ask_details'
-  | 'new_order'
-  | 'arriving'
-  | 'start_trip'
-  | 'in_trip';
+export type ScreenStage = 'feed' | 'new_order' | 'arriving' | 'start_trip' | 'in_trip';
 
 export interface FeedOrder {
   id: number;

@@ -90,35 +90,6 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
           } else if (response) {
             addLog(`ИИ: ${response}`);
             const voice = currentVoiceRef ? currentVoiceRef.current : 'ermil';
-
-            const responseUpper = response.toUpperCase();
-
-            if (responseUpper.includes('НАЧАТЬ ПОЕЗДКУ')) {
-              addLog('GPT команда: Начать поездку');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'start_trip' }));
-            } else if (responseUpper.includes('Я НА МЕСТЕ')) {
-              addLog('GPT команда: Я на месте');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'arrived' }));
-            } else if (responseUpper.includes('ЗАВЕРШИТЬ ПОЕЗДКУ')) {
-              addLog('GPT команда: Завершить поездку');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'finish_trip' }));
-            } else if (responseUpper.includes('ОТМЕНИТЬ ПОЕЗДКУ')) {
-              addLog('GPT команда: Отменить поездку');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'cancel_trip' }));
-            } else if (responseUpper.includes('ПОЗВОНИТЬ КЛИЕНТУ')) {
-              addLog('GPT команда: Позвонить клиенту');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'call_client' }));
-            } else if (responseUpper.includes('ОТКРЫТЬ НАВИГАТОР')) {
-              addLog('GPT команда: Открыть навигатор');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'open_navigation' }));
-            } else if (responseUpper.includes('НАЧАТЬ СИМУЛЯЦИЮ') || responseUpper.includes('СИМУЛЯЦИЯ НАЧАТА') || responseUpper.includes('ЗАПУСТИТЬ СИМУЛЯЦИЮ')) {
-              addLog('GPT команда: Начать симуляцию');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'start_simulation' }));
-            } else if (responseUpper.includes('ОСТАНОВИТЬ СИМУЛЯЦИЮ') || responseUpper.includes('СИМУЛЯЦИЯ ОСТАНОВЛЕНА') || responseUpper.includes('ПРЕКРАТИТЬ СИМУЛЯЦИЮ')) {
-              addLog('GPT команда: Остановить симуляцию');
-              window.dispatchEvent(new CustomEvent('gpt-command', { detail: 'stop_simulation' }));
-            }
-
             await playAssistantVoice(response, voice);
           }
 
@@ -141,7 +112,7 @@ export function useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged
           mediaRecorderRef.current.stop();
           setRecording(false);
         }
-      }, 8000);
+      }, 4000);
 
     } catch {
       addLog('Нет доступа к микрофону');
