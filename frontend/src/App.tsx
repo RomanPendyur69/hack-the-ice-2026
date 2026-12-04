@@ -4,6 +4,7 @@ import { FilterOverlay } from './views/FilterOverlay';
 import { SimulatorModal } from './views/SimulatorModal';
 import { TripSheets } from './views/TripSheets';
 import { UserAvatarSvg } from './views/YakutskMap';
+import { HelpDrawer } from './views/HelpDrawer';
 
 function formatTimeAgo(createdAt: number, now: number): string {
   const diffSec = Math.max(0, Math.floor((now - createdAt) / 1000));
@@ -16,20 +17,73 @@ function formatTimeAgo(createdAt: number, now: number): string {
 
 export default function App() {
 
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [isMicListening, setIsMicListening] = useState(false);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowTick(Date.now()), 15000);
-    return () => window.clearInterval(timer);
-  }, []);
+ const [splashPhase, setSplashPhase] = useState<'visible' | 'hiding' | 'hidden'>('visible');
 
+  useEffect(() => {
+    const hideTimer = setTimeout(() => setSplashPhase('hiding'), 1600);
+    const removeTimer = setTimeout(() => setSplashPhase('hidden'), 1950);
+    return () => {
+      clearTimeout(hideTimer);
+      clearTimeout(removeTimer);
+    };
+  }, []);
   const { state, actions } = useDriverVM();
 
   return (
     <div className="phone-frame">
+            {isHelpOpen && <HelpDrawer onClose={() => setIsHelpOpen(false)} />}
+            {splashPhase !== 'hidden' && (
+        <div className={`splash-screen ${splashPhase === 'hiding' ? 'fade-out' : ''}`}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                fontSize: 44,
+                fontWeight: 800,
+                color: '#050505',
+                letterSpacing: '-0.04em',
+                lineHeight: 1,
+                fontFamily: "'Roboto', -apple-system, BlinkMacSystemFont, sans-serif",
+              }}
+            >
+              driv
+            </span>
+            <div className="splash-logo-box" style={{ width: 64, height: 64, borderRadius: 18 }}>
+              <svg width="64" height="64" viewBox="0 0 100 100" fill="none">
+                <path
+                  d="M -2 64 C 16 61, 37 52, 39 36 C 41 24, 23 22, 16 35 C 9 49, 20 71, 45 71 C 66 71, 84 53, 86 33 C 88 18, 66 15, 57 31 C 48 48, 61 75, 86 73 C 93 72, 98 69, 102 65"
+                  stroke="#050505"
+                  strokeWidth="10.8"
+                  strokeLinecap="butt"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <span
+              style={{
+                fontSize: 38,
+                fontWeight: 800,
+                color: '#050505',
+                letterSpacing: '-0.03em',
+                lineHeight: 1,
+                whiteSpace: 'nowrap',
+                fontFamily: "'Roboto', -apple-system, BlinkMacSystemFont, sans-serif",
+              }}
+            >
+              с ИИ
+            </span>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="#050505" style={{ flexShrink: 0 }}>
+              <path d="M12 1C12.6 7.4 16.6 11.4 23 12C16.6 12.6 12.6 16.6 12 23C11.4 16.6 7.4 12.6 1 12C7.4 11.4 11.4 7.4 12 1Z" />
+            </svg>
+          </div>
+          <div className="splash-spinner" />
+        </div>
+      )}
       <header className="header">
-        <button className="icon-btn" onClick={actions.openSimulator} aria-label="Меню">
+        <button className="icon-btn" onClick={() => setIsHelpOpen(true)} aria-label="Меню">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#18181b" strokeWidth="2.1" strokeLinecap="round">
             <line x1="4" y1="7" x2="20" y2="7" />
             <line x1="4" y1="12" x2="20" y2="12" />
@@ -189,7 +243,7 @@ export default function App() {
           </div>
 
           <button
-            onClick={actions.openFilter}
+            onClick={() => setIsHelpOpen(true)}
             style={{
               background: '#1e241b',
               color: '#ffffff',

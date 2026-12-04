@@ -48,3 +48,158 @@
   margin-top: 8px;
   border-left: 3px solid var(--lime-soft);
 }
+
+.help-drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: #f5f6f8;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+  animation: slideFromLeft 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.help-drawer::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes slideFromLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.help-header {
+  background: #ffffff;
+  height: 54px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.help-menu-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.help-header-title {
+  font-size: 20px;
+  font-weight: 500;
+  color: #18181b;
+}
+
+.help-list {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.help-row {
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 400;
+  color: #18181b;
+  border-bottom: 1px solid #eceef1;
+  cursor: pointer;
+}
+
+.help-row:last-child {
+  border-bottom: none;
+}
+
+.help-support-title {
+  padding: 20px 16px 10px;
+  font-size: 19px;
+  font-weight: 500;
+  color: #18181b;
+}
+
+.help-support-row {
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  font-weight: 400;
+  color: #18181b;
+  border-bottom: 1px solid #eceef1;
+  cursor: pointer;
+}
+
+.help-support-row:last-child {
+  border-bottom: none;
+}
+
+.help-guide-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.help-guide-top {
+  padding: 14px 16px 12px;
+  background: #f5f6f8;
+}
+
+.help-back-pill {
+  min-width: 148px;
+  padding: 9px 24px;
+  border-radius: 999px;
+  border: 1.5px solid #2c3137;
+  background: transparent;
+  color: #18181b;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 20px;
+}
+
+.help-guide-heading {
+  font-size: 19px;
+  font-weight: 500;
+  color: #18181b;
+}
+
+.help-guide-card {
+  background: #ffffff;
+  flex: 1;
+  padding: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.help-guide-intro {
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eceef1;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: #18181b;
+}
+
+.help-guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: #18181b;
+}
