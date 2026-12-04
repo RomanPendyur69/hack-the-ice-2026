@@ -23,6 +23,9 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const displayedOrder = state.activeOrder || state.selectedOrder;
+  const isOffer = !state.activeOrder && !!state.selectedOrder;
+
   return (
     <div className="phone-frame">
       <header className="header">
@@ -33,12 +36,10 @@ export default function App() {
             <line x1="4" y1="17" x2="20" y2="17" />
           </svg>
         </button>
-
         <div className={`status-segment ${!state.isOnline ? 'is-busy' : ''}`}>
           <button className={`seg-btn ${!state.isOnline ? 'active-busy' : ''}`} onClick={actions.setBusy}>Занят</button>
           <button className={`seg-btn ${state.isOnline ? 'active-free' : ''}`} onClick={actions.setFree}>Свободен</button>
         </div>
-
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <div style={{ fontSize: 10, color: '#71717a', background: '#f4f4f5', padding: '4px 8px', borderRadius: 8, textTransform: 'capitalize', fontWeight: 600 }}>
             🎙 {state.currentVoice}
@@ -79,7 +80,6 @@ export default function App() {
               </div>
               <div className="time-ago">{formatTimeAgo(order.createdAt, nowTick)}</div>
             </div>
-
             <div className="order-info">
               <div className="addr-from">{order.fromAddr}</div>
               <div className="addr-to">{order.toAddr}</div>
@@ -132,7 +132,6 @@ export default function App() {
             <span style={{ color: '#a7f432', fontSize: 14, fontWeight: 800 }}>→</span>
           </button>
         </div>
-
         <nav className="nav-tabs">
           <button className="nav-item active">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none" /><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" /><line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="20" y2="18" /></svg>
@@ -175,11 +174,12 @@ export default function App() {
         />
       )}
 
-      {state.activeOrder && (
+      {displayedOrder && (
         <TripSheets
           stage={state.screenStage}
-          order={state.activeOrder}
+          order={displayedOrder}
           agreedPrice={state.agreedPrice}
+          isOffer={isOffer}
           showCustomOfferInput={state.showCustomOfferInput}
           manualOfferPrice={state.manualOfferPrice}
           onAcceptOffer={actions.acceptOffer}
@@ -187,6 +187,7 @@ export default function App() {
           onChangeManualOfferPrice={actions.setManualOfferPrice}
           onDismissAttention={actions.dismissAttention}
           onCancelTrip={actions.cancelTrip}
+          onBeginRoute={actions.beginRoute}
           onConfirmArrived={actions.confirmArrived}
           onStartTrip={actions.startTrip}
           onFinishTrip={actions.finishTrip}

@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
-import { SimulationGateway } from './simulation.gateway';
-import { SimulationService } from './simulation.service';
 import { SimulationController } from './simulation.controller';
-import { PrismaModule } from '../prisma/prisma.module';
-import { OrderScorerModule } from '../order-scorer/order-scorer.module';
+import { SimulationGatewayModule } from './simulation-gateway.module';
+import { CaseLoaderModule } from './case-loader/case-loader.module';
 
 @Module({
-  imports: [PrismaModule, OrderScorerModule],
-  providers: [SimulationGateway, SimulationService],
+  imports: [
+    SimulationGatewayModule,
+    CaseLoaderModule,
+  ],
   controllers: [SimulationController],
-  exports: [SimulationService],
+  exports: [CaseLoaderModule],
 })
 export class SimulationModule {}

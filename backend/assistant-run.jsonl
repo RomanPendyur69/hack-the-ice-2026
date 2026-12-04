@@ -933,3 +933,12 @@
 {"ts":"2026-12-03T14:31:15.724Z","type":"RECOMMENDED","driverId":1,"orderId":785,"latencyMs":0,"score":530.06,"decision":"TAKE","notified":true,"reason":"score 530.1 — бери по цене пассажира"}
 {"ts":"2026-12-03T14:42:20.198Z","type":"RECOMMENDED","driverId":1,"orderId":786,"latencyMs":1,"score":977.38,"decision":"TAKE","notified":true,"reason":"score 977.4 — бери по цене пассажира"}
 {"ts":"2026-12-03T14:42:30.231Z","type":"RECOMMENDED","driverId":1,"orderId":787,"latencyMs":0,"score":845.83,"decision":"TAKE","notified":true,"reason":"score 845.8 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:02.671Z","type":"RECOMMENDED","driverId":1,"orderId":788,"latencyMs":0,"score":977.38,"decision":"TAKE","notified":true,"reason":"score 977.4 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:12.687Z","type":"RECOMMENDED","driverId":1,"orderId":789,"latencyMs":0,"score":845.83,"decision":"TAKE","notified":true,"reason":"score 845.8 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:22.706Z","type":"RECOMMENDED","driverId":1,"orderId":790,"latencyMs":0,"score":810,"decision":"TAKE","notified":true,"reason":"score 810.0 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:32.735Z","type":"RECOMMENDED","driverId":1,"orderId":791,"latencyMs":0,"score":530.06,"decision":"TAKE","notified":true,"reason":"score 530.1 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:42.750Z","type":"RECOMMENDED","driverId":1,"orderId":792,"latencyMs":0,"score":797.92,"decision":"TAKE","notified":true,"reason":"score 797.9 — бери по цене пассажира"}
+{"ts":"2026-12-03T17:58:52.761Z","type":"RECOMMENDED","driverId":1,"orderId":793,"latencyMs":0,"score":762.5,"decision":"TAKE","notified":true,"reason":"score 762.5 — бери по цене пассажира"}
+{"ts":"2026-12-03T18:34:56.955Z","type":"RECOMMENDED","driverId":1,"orderId":794,"latencyMs":0,"score":977.38,"decision":"TAKE","notified":true,"reason":"score 977.4 — бери по цене пассажира"}
+{"ts":"2026-12-03T18:35:06.975Z","type":"RECOMMENDED","driverId":1,"orderId":795,"latencyMs":0,"score":845.83,"decision":"TAKE","notified":true,"reason":"score 845.8 — бери по цене пассажира"}
+{"ts":"2026-12-03T18:35:17.003Z","type":"RECOMMENDED","driverId":1,"orderId":796,"latencyMs":0,"score":810,"decision":"TAKE","notified":true,"reason":"score 810.0 — бери по цене пассажира"}

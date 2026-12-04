@@ -552,3 +552,47 @@
   -webkit-appearance: none;
   margin: 0;
 }
+
+
+
+/* Полноэкранный экран предложения заказа */
+.map-screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  background: #f4f5f7;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Заголовок поверх карты */
+.map-screen .map-top-title {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Карта занимает свободное пространство */
+.map-screen > div:nth-child(2) {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Карточка предложения закреплена снизу */
+.map-screen .bottom-sheet {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  max-height: 58%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 8px 12px;
+}

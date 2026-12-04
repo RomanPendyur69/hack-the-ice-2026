@@ -1,4 +1,5 @@
-﻿import {
+﻿
+import {
   WebSocketGateway,
   WebSocketServer,
   SubscribeMessage,
@@ -20,30 +21,47 @@ export class SimulationGateway {
     @MessageBody() data: { driverId: number; interval?: number },
     @ConnectedSocket() client: any,
   ) {
-    this.logger.log(`Client connected, starting simulation for driver ${data.driverId}`);
-    return { event: 'simulation_started', data: { driverId: data.driverId } };
+    this.logger.log(
+      `Client connected, starting simulation for driver ${data.driverId}`,
+    );
+
+    return {
+      event: 'simulation_started',
+      data: { driverId: data.driverId },
+    };
   }
 
   @SubscribeMessage('stop_simulation')
   handleStop(@ConnectedSocket() client: any) {
     this.logger.log('Client requested stop');
+
     return { event: 'simulation_stopped' };
   }
 
-  sendOrder(payload: any) {
+  sendOrder(payload: any): void {
     this.emit('new_order', payload);
   }
 
-  sendLog(payload: any) {
+  sendOrderExpired(orderId: string): void {
+    this.emit('order_expired', {
+      order_id: orderId,
+      id: orderId,
+    });
+  }
+
+  sendLog(payload: any): void {
     this.emit('log', payload);
   }
 
-  sendSummary(payload: any) {
+  sendSummary(payload: any): void {
     this.emit('summary', payload);
   }
 
-  private emit(event: string, data: any) {
-    if (!this.server) return;
+  private emit(event: string, data: any): void {
+    if (!this.server) {
+      return;
+    }
+
     this.server.emit(event, data);
   }
 }

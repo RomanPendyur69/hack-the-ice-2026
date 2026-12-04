@@ -1,25 +1,44 @@
-import { Controller, Post, Body, Get } from '@nestjs/common';
-import { SimulationService } from './simulation.service';
+import { Controller, Post, Body, Get, Logger } from '@nestjs/common';
+import { CasePlayerService } from './case-loader/case-player.service';
 
 @Controller('simulation')
 export class SimulationController {
-  constructor(private readonly simulationService: SimulationService) {}
+  private readonly logger = new Logger(SimulationController.name);
+
+  constructor(private readonly casePlayer: CasePlayerService) {}
 
   @Post('start')
-  async start(@Body() body: { driverId?: number; intervalMs?: number }) {
-    // ?? ???? ?????????? ? ????????? ? ????
-    this.simulationService.startSimulation(body.driverId, body.intervalMs);
-    return { message: 'Simulation started' };
+  async start(@Body() body: { caseDir?: string }) {
+    if (this.casePlayer.isPlaybackRunning()) {
+      return {
+        message: 'Simulation is already running',
+        mode: 'case',
+      };
+    }
+    const caseDir = body.caseDir;
+    this.logger.log(
+      `Starting four-file case playback: ${caseDir || 'default directory'}`,
+    );
+    await this.casePlayer.playShift(caseDir);
+    return {
+      message: 'Case playback started',
+      mode: 'case',
+    };
   }
 
   @Post('stop')
   stop() {
-    this.simulationService.stopSimulation();
-    return { message: 'Simulation stopped' };
+    this.casePlayer.stopPlayback();
+    return {
+      message: 'Case playback stopped',
+    };
   }
 
   @Get('status')
   getStatus() {
-    return { running: this.simulationService.isSimulationRunning() };
+    return {
+      running: this.casePlayer.isPlaybackRunning(),
+      mode: 'case',
+    };
   }
 }

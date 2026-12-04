@@ -2,553 +2,320 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { FeedOrder, INITIAL_ORDERS, LogEntry, ScreenStage, Tab } from '../models/order.model';
 import { apiService } from '../services/api.service';
-import { playAssistantVoice } from '../services/tts.service';
+import { playAssistantVoice, subscribeAssistantVoice } from '../services/tts.service';
 import { useVoice } from '../hooks/useVoice';
+
+function getOrderKey(order: FeedOrder): string {
+  return String((order as any).sourceOrderId ?? order.id);
+}
 
 export function useDriverVM() {
   const socketRef = useRef<Socket | null>(null);
-  const passengerNotifyTimerRef = useRef<number | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
-
-  const [unwantedWords, setUnwantedWords] = useState<string[]>([
-    'собака', 'колесо', 'дети', 'лестница', 'от двери до двери',
-    'прикурить', 'подкачка', 'бустер',
-  ]);
-
+  const [unwantedWords, setUnwantedWords] = useState<string[]>([]);
   const [isOnline, setIsOnline] = useState(true);
   const [aiActive, setAiActive] = useState(false);
   const aiActiveRef = useRef(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('city');
-
   const [minPrice, setMinPrice] = useState<number | 'custom'>('custom');
   const [customMinPrice, setCustomMinPrice] = useState('');
   const [maxPickupKm, setMaxPickupKm] = useState<number>(3);
   const [maxTripKm, setMaxTripKm] = useState<number>(5);
-
   const [priceStrategy, setPriceStrategy] = useState<'drivee' | 'passenger'>('drivee');
   const [priceCorrection, setPriceCorrection] = useState('Нет');
-
   const [orders, setOrders] = useState<FeedOrder[]>(INITIAL_ORDERS);
+  const [selectedOrder, setSelectedOrder] = useState<FeedOrder | null>(null);
   const [screenStage, setScreenStage] = useState<ScreenStage>('feed');
   const [activeOrder, setActiveOrder] = useState<FeedOrder | null>(null);
   const [agreedPrice, setAgreedPrice] = useState(350);
   const [showCustomOfferInput, setShowCustomOfferInput] = useState(false);
   const [manualOfferPrice, setManualOfferPrice] = useState('');
   const [earnings, setEarnings] = useState(0);
-
   const [showSimulator, setShowSimulator] = useState(false);
   const [simRunning, setSimRunning] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
-
   const [currentVoice, setCurrentVoice] = useState<string>('ermil');
   const currentVoiceRef = useRef<string>('ermil');
   const [vadEnabled, setVadEnabled] = useState(true);
-  const [isCommandMode, setIsCommandMode] = useState(false);
-
+  const [isCommandMode] = useState(false);
   const [completedTrips, setCompletedTrips] = useState(0);
   const [shiftStartTime, setShiftStartTime] = useState<number>(Date.now());
+  const lastAnnouncedOrderRef = useRef<FeedOrder | null>(null);
+  const commandOrderIdRef = useRef<string | undefined>(undefined);
+  const screenStageRef = useRef<ScreenStage>('feed');
+  const activeOrderRef = useRef<FeedOrder | null>(null);
+  const agreedPriceRef = useRef<number>(350);
+  const simRunningRef = useRef(false);
+  const waitingForCommandRef = useRef(false);
 
   const addLog = (msg: string, score?: number) => {
     const ts = new Date().toLocaleTimeString('ru-RU');
     setLogs((prev) => [{ ts, msg, score }, ...prev]);
   };
 
-  const filterStateRef = useRef({ aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords });
-  filterStateRef.current = { aiActive, minPrice, customMinPrice, maxPickupKm, maxTripKm, earnings, unwantedWords };
+  const setStageSync = (stage: ScreenStage) => { screenStageRef.current = stage; setScreenStage(stage); };
+  const setActiveOrderSync = (order: FeedOrder | null) => { activeOrderRef.current = order; setActiveOrder(order); };
+  const setSelectedOrderSync = (order: FeedOrder | null) => { setSelectedOrder(order); };
+  const setAgreedPriceSync = (price: number) => { agreedPriceRef.current = price; setAgreedPrice(price); };
+  const setSimRunningSync = (running: boolean) => { simRunningRef.current = running; setSimRunning(running); };
 
-  const screenStageRef = useRef<ScreenStage>('feed');
-  const activeOrderRef = useRef<FeedOrder | null>(null);
-  const agreedPriceRef = useRef<number>(350);
-  const simRunningRef = useRef(false);
-
-  const voiceCtxRef = useRef({
-    screenStage: 'feed' as ScreenStage,
-    activeOrder: null as FeedOrder | null,
-    agreedPrice: 350,
-    simRunning: false,
-    backendConnected: false,
-    isOnline: true,
-    earnings: 0,
-    completedTrips: 0,
-  });
-
-  const updateVoiceCtx = useCallback(() => {
-    voiceCtxRef.current = {
-      screenStage: screenStageRef.current,
-      activeOrder: activeOrderRef.current,
-      agreedPrice: agreedPriceRef.current,
-      simRunning: simRunningRef.current,
-      backendConnected,
-      isOnline,
-      earnings,
-      completedTrips,
-    };
-  }, [backendConnected, isOnline, earnings, completedTrips]);
-
-  useEffect(() => {
-    updateVoiceCtx();
-  }, [updateVoiceCtx]);
-
-  const setStageSync = (stage: ScreenStage) => {
-    screenStageRef.current = stage;
-    setScreenStage(stage);
+  const speakForOrder = (text: string, order: FeedOrder | null, action: 'announce' | 'recommend' | 'info' = 'info', bid?: number) => {
+    if (order) commandOrderIdRef.current = getOrderKey(order);
+    void playAssistantVoice(text, currentVoiceRef.current, {
+      order_id: order?.sourceOrderId, action, ...(bid !== undefined ? { bid: String(bid) } : {}),
+    });
+    waitingForCommandRef.current = true;
   };
 
-  const setActiveOrderSync = (order: FeedOrder | null) => {
-    activeOrderRef.current = order;
-    setActiveOrder(order);
+  const removeOrderFromFeed = (orderId: string) => {
+    setOrders((prev) => prev.filter((o) => getOrderKey(o) !== orderId));
   };
 
-  const setAgreedPriceSync = (price: number) => {
-    agreedPriceRef.current = price;
-    setAgreedPrice(price);
-  };
-
-  const setSimRunningSync = (running: boolean) => {
-    simRunningRef.current = running;
-    setSimRunning(running);
-  };
-
-  const matchesFilter = (order: FeedOrder) => {
-    const { minPrice: mp, customMinPrice: cmp, maxPickupKm: mpk, maxTripKm: mtk, unwantedWords: badWords } = filterStateRef.current;
-    const effectiveMin = mp === 'custom' ? Number(cmp || 0) : Number(mp);
-    if (effectiveMin > 0 && order.recommendedPrice < effectiveMin) return false;
-    if (mpk !== 999 && order.pickupDistKm > mpk) return false;
-    if (mtk !== 999 && order.distanceKm > mtk) return false;
-
-    if (order.comment && badWords.length > 0) {
-      const lowerComment = order.comment.toLowerCase();
-      const hasBadWord = badWords.some((w) => lowerComment.includes(w.toLowerCase()));
-      if (hasBadWord) return false;
-    }
+  const acceptOrder = (): boolean => {
+    if (activeOrderRef.current) { speakForOrder('Уже есть активный заказ.', null); return false; }
+    const candidate = lastAnnouncedOrderRef.current || orders[0];
+    if (!candidate) { speakForOrder('Нет заказов.', null); return false; }
+    const price = candidate.recommendedPrice || candidate.passengerPrice;
+    setActiveOrderSync(candidate);
+    setSelectedOrderSync(null);
+    setAgreedPriceSync(price);
+    setStageSync('new_order');
+    removeOrderFromFeed(getOrderKey(candidate));
+    addLog(`Заказ #${getOrderKey(candidate)} принят. Цена: ${price}`);
+    speakForOrder('Взял.', candidate);
     return true;
   };
 
+  const rejectLastOrder = (): boolean => {
+    const last = lastAnnouncedOrderRef.current;
+    if (!last) { speakForOrder('Нет заказа.', null); return false; }
+    removeOrderFromFeed(getOrderKey(last));
+    lastAnnouncedOrderRef.current = null;
+    addLog(`Заказ #${getOrderKey(last)} отклонён`);
+    speakForOrder('Пропускаем.', last);
+    return true;
+  };
+
+  const completeActiveTrip = () => {
+    const order = activeOrderRef.current;
+    if (!order) return;
+    const price = agreedPriceRef.current;
+    setCompletedTrips((p) => p + 1);
+    setEarnings((p) => p + price);
+    setActiveOrderSync(null);
+    setStageSync('feed');
+    addLog(`Поездка завершена. +${price} рублей`);
+    speakForOrder(`Завершена. ${price} рублей.`, order);
+    commandOrderIdRef.current = undefined;
+  };
+
   const processIncomingOrder = (order: FeedOrder) => {
-    setOrders((prev) => [order, ...prev]);
+    const orderId = getOrderKey(order);
+    setOrders((prev) => {
+      const idx = prev.findIndex((o) => getOrderKey(o) === orderId);
+      if (idx === -1) return [order, ...prev];
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...order, voiceText: order.voiceText ?? next[idx].voiceText };
+      return next;
+    });
 
-    if (aiActiveRef.current) {
-      if (
-        screenStageRef.current === 'new_order' ||
-        screenStageRef.current === 'arriving' ||
-        screenStageRef.current === 'start_trip' ||
-        screenStageRef.current === 'in_trip'
-      ) {
-        addLog(`[ИИ ИГНОР] Занят поездкой, пропускаю заказ #${order.id}`);
-        return;
-      }
-
-      if (!matchesFilter(order)) {
-        addLog(`[ИИ ИГНОР] Заказ #${order.id} не подходит под фильтр`);
-        return;
-      }
-
-      setActiveOrderSync(order);
-      setAgreedPriceSync(order.recommendedPrice);
-
-      const ttsText = `${order.fromAddr}, ${order.passengerPrice} рублей.`;
-
-      addLog(`[ОЗВУЧКА] Заказ #${order.id}: ${ttsText}`, order.score);
-      playAssistantVoice(ttsText, currentVoiceRef.current);
-      setTimeout(() => actions.toggleMic(), 2000);
+    const voiceText = (order as any).voiceText as string | null;
+    if (voiceText && voiceText.trim()) {
+      lastAnnouncedOrderRef.current = order;
+      setSelectedOrderSync(order);
+      addLog(`[ОЗВУЧКА] #${orderId}: ${voiceText}`, order.score);
+      const action = order.decision === 'RECOMMEND' ? 'recommend' : 'announce';
+      speakForOrder(voiceText, order, action as any);
       return;
     }
-
-    addLog(`Заказ #${order.id} добавлен в ленту`);
+    if ((order as any).decision === 'SILENT') { addLog(`[ТИХО] #${orderId} в ленте`); return; }
+    addLog(`Заказ #${orderId} в ленте`);
   };
 
   useEffect(() => {
     let isMounted = true;
-
     async function initBackend() {
       try {
         const token = await apiService.login();
         if (!isMounted) return;
-
-        const socket = io('http://localhost:3000', {
-          auth: { token },
-          transports: ['websocket', 'polling'],
-        });
-
-        socket.on('connect', () => {
-          setBackendConnected(true);
-          updateVoiceCtx();
-          addLog('Подключено к бэкенду Drivee');
-        });
-
+        const socket = io('http://localhost:3000', { auth: { token }, transports: ['websocket', 'polling'] });
+        socket.on('connect', () => { setBackendConnected(true); addLog('Подключено к бэкенду'); });
+        socket.on('disconnect', () => setBackendConnected(false));
         socket.on('new_order', (payload: any) => {
-          const ord = payload.order || payload;
+          const ord = payload?.order || payload;
           const mapped: FeedOrder = {
-            id: ord.id || Date.now(),
+            id: ord.id ?? ord.sourceOrderId ?? ord.order_id ?? Date.now(),
+            sourceOrderId: ord.sourceOrderId ?? ord.order_id,
+            decision: ord.decision,
+            voiceText: ord.voiceText ?? null,
             client: ord.client || 'Пассажир',
-            fromAddr: ord.fromAddr || ord.from || 'Точка А',
-            toAddr: ord.toAddr || ord.to || 'Точка Б',
-            distanceKm: ord.distanceKm || 2.5,
-            passengerPrice: ord.passengerPrice || ord.price || 350,
-            recommendedPrice: ord.recommendedPrice || ord.bidPrice || ord.passengerPrice || 350,
-            pickupDistKm: ord.pickupDistKm || 0.8,
-            pickupTimeMin: ord.pickupTimeMin || 3,
-            tripTimeMin: ord.tripTimeMin || 8,
+            fromAddr: ord.fromAddr || ord.from_zone || 'Точка А',
+            toAddr: ord.toAddr || ord.to_zone || 'Точка Б',
+            distanceKm: ord.distanceKm ?? ord.distance_km ?? 2.5,
+            passengerPrice: ord.passengerPrice ?? ord.price ?? 350,
+            recommendedPrice: ord.recommendedPrice ?? ord.passengerPrice ?? ord.price ?? 350,
+            pickupDistKm: ord.pickupDistKm ?? 0.8,
+            pickupTimeMin: ord.pickupTimeMin ?? 3,
+            tripTimeMin: ord.tripTimeMin ?? 8,
             pickupDistText: ord.pickupTimeMin ? `~${ord.pickupTimeMin} мин` : '~800 м',
-            rating: '4.9',
-            reviews: 120,
-            payment: 'Перевод',
+            rating: ord.rating || '4.9',
+            reviews: ord.reviews ?? 120,
+            payment: ord.payment || 'Перевод',
             comment: ord.comment || '',
-            score: ord.score || 85,
-            createdAt: Date.now(),
-          };
+            score: ord.score ?? 85,
+            createdAt: ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now(),
+          } as FeedOrder;
           processIncomingOrder(mapped);
         });
-
-        socket.on('log', (entry: any) => {
-          const decisionBadge = entry.decision ? `[${entry.decision}] ` : '';
-          addLog(`${decisionBadge}${entry.reason || entry.message || JSON.stringify(entry)}`, entry.score);
+        socket.on('order_expired', (payload: any) => {
+          const id = String(payload?.order_id ?? payload?.id ?? '');
+          if (id) { removeOrderFromFeed(id); if (lastAnnouncedOrderRef.current && getOrderKey(lastAnnouncedOrderRef.current) === id) lastAnnouncedOrderRef.current = null; }
         });
-
-        socket.on('summary', (sum: any) => {
-          addLog(`Итог смены: заказов ${sum.total || 18}, заработок ${sum.earnings || filterStateRef.current.earnings} рублей`);
-        });
-
+        socket.on('summary', (sum: any) => { addLog(`Итог: ${sum.total || 0} заказов`); setSimRunningSync(false); });
         socketRef.current = socket;
-      } catch {
-        setBackendConnected(false);
-        updateVoiceCtx();
-      }
+      } catch (e: any) { setBackendConnected(false); addLog(`Ошибка: ${e.message}`); }
     }
-
-    initBackend();
-    return () => {
-      isMounted = false;
-      socketRef.current?.disconnect();
-      if (passengerNotifyTimerRef.current) window.clearTimeout(passengerNotifyTimerRef.current);
-    };
+    void initBackend();
+    return () => { isMounted = false; socketRef.current?.disconnect(); socketRef.current = null; };
   }, []);
 
-  const toggleSimulation = useCallback(() => {
-    const next = !simRunningRef.current;
-    setSimRunningSync(next);
-    if (next) {
-      addLog('Симуляция запущена');
-      setShiftStartTime(Date.now());
-      setCompletedTrips(0);
-      setEarnings(0);
+  const voice = useVoice({
+    addLog,
+    onRecognized: (text: string) => voiceHandlerRef.current(text),
+    currentVoiceRef,
+    onVoiceChanged: (v: string) => { currentVoiceRef.current = v; setCurrentVoice(v); },
+    commandOrderIdRef,
+  });
+
+  // АВТООТКРЫТИЕ МИКРОФОНА через 1.5 сек после окончания речи помощника
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  useEffect(() => {
+    const unsub = subscribeAssistantVoice((speaking) => {
+      if (speaking) return;
+      if (!waitingForCommandRef.current) return;
+      waitingForCommandRef.current = false;
       setTimeout(() => {
-        apiService.startSimulation(1, 10000).catch((e) => addLog(`Ошибка старта: ${e.message}`));
-      }, 200);
-    } else {
-      addLog('Симуляция остановлена');
-      apiService.stopSimulation().catch(() => {});
-    }
+        const v = voiceRef.current;
+        if (v.recordingRef && !v.recordingRef.current) {
+          addLog('🎤 Микрофон открыт');
+          void v.toggleMic();
+        }
+      }, 1500);
+    });
+    return () => unsub();
   }, []);
 
   const voiceHandlerRef = useRef<(text: string) => boolean>(() => false);
-  voiceHandlerRef.current = (text: string): boolean => {
-    const norm = text.toLowerCase().replace(/[^а-яёa-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    const has = (...keys: string[]) => keys.some((k) => norm.includes(k));
+  voiceHandlerRef.current = (rawText: string): boolean => {
+    commandOrderIdRef.current = undefined;
+    const text = rawText.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const has = (...keys: string[]) => keys.some((k) => text.includes(k));
     const stage = screenStageRef.current;
-    const order = activeOrderRef.current;
-    const price = agreedPriceRef.current;
+    const active = activeOrderRef.current;
+    const last = lastAnnouncedOrderRef.current;
+    const target = active ?? last;
 
-    // Стадия: только что озвучен заказ, ждём "Беру" или "Нет"
-    if (stage === 'feed' && order) {
-      if (has('берем', 'беру', 'приним', 'согласен', 'да', 'ага', 'угу', 'ок', 'ладно', 'поехали', 'взял', 'берём', 'берем заказ')) {
-        setStageSync('new_order');
-        updateVoiceCtx();
-        addLog(`Заказ #${order.id} принят. Цена: ${price} рублей`, order.score);
-        playAssistantVoice(`Взял.`, currentVoiceRef.current);
-        setTimeout(() => actions.toggleMic(), 2000);
-        return true;
-      }
-      if (has('нет', 'неа', 'отказ', 'не надо', 'отклон', 'пропускаем', 'мимо', 'отмена', 'отмени')) {
-        setActiveOrderSync(null);
-        addLog('Заказ отклонён');
-        playAssistantVoice('Пропускаем.', currentVoiceRef.current);
-        return true;
-      }
-    }
-
-    // Стадия: заказ принят, ждём "Начать поездку"
-    if (stage === 'new_order' && order) {
-      if (has('начать', 'начинаем', 'старт', 'поеду', 'поедем', 'ездим', 'начать поездку', 'поездку', 'давай', 'погнали')) {
-        setStageSync('arriving');
-        updateVoiceCtx();
-        playAssistantVoice('Едем к пассажиру.', currentVoiceRef.current);
-        addLog('Начали движение к пассажиру');
-        setTimeout(() => actions.toggleMic(), 2000);
-        return true;
-      }
-      if (has('отмен', 'отказ', 'не надо', 'нет', 'убрать')) {
-        setActiveOrderSync(null);
-        setStageSync('feed');
-        updateVoiceCtx();
-        addLog('Поездка отменена');
-        playAssistantVoice('Поездка отменена.', currentVoiceRef.current);
-        return true;
-      }
-    }
-
-    // Стадия: едем к пассажиру, ждём "На месте"
-    if (stage === 'arriving' && order) {
-      if (has('на месте', 'приехал', 'прибыл', 'доехал', 'тут', 'здесь', 'я на месте', 'месте')) {
-        setStageSync('start_trip');
-        updateVoiceCtx();
-        playAssistantVoice('На месте.', currentVoiceRef.current);
-        addLog('Я на месте');
-        setTimeout(() => actions.toggleMic(), 2000);
-        return true;
-      }
-      if (has('отмен', 'отказ', 'не надо', 'нет', 'убрать')) {
-        setActiveOrderSync(null);
-        setStageSync('feed');
-        updateVoiceCtx();
-        addLog('Поездка отменена');
-        playAssistantVoice('Поездка отменена.', currentVoiceRef.current);
-        return true;
-      }
-      if (has('навигатор', 'маршрут', 'покажи маршрут', 'где едем')) {
-        addLog('Открываю навигатор');
-        playAssistantVoice(`Маршрут: ${order.fromAddr} — ${order.toAddr}.`, currentVoiceRef.current);
-        return true;
-      }
-      if (has('позвон', 'соедин', 'звонок', 'клиент')) {
-        addLog(`Звоню клиенту ${order.client}`);
-        playAssistantVoice(`Звоню ${order.client}.`, currentVoiceRef.current);
-        return true;
-      }
-    }
-
-    // Стадия: на месте, ждём "Поехали"
-    if (stage === 'start_trip' && order) {
-      if (has('поехали', 'поех', 'начать', 'старт', 'начинаем', 'ездим', 'поездку')) {
-        setStageSync('in_trip');
-        updateVoiceCtx();
-        playAssistantVoice('Поездка начата.', currentVoiceRef.current);
-        addLog('Поездка начата');
-        setTimeout(() => actions.toggleMic(), 2000);
-        return true;
-      }
-      if (has('отмен', 'отказ', 'не надо', 'нет')) {
-        setActiveOrderSync(null);
-        setStageSync('feed');
-        updateVoiceCtx();
-        addLog('Поездка отменена');
-        playAssistantVoice('Поездка отменена.', currentVoiceRef.current);
-        return true;
-      }
-    }
-
-    // Стадия: в пути, ждём "Завершить"
-    if (stage === 'in_trip' && order) {
-      if (has('заверш', 'закончи', 'приех', 'конц', 'стоп', 'конец', 'финиш', 'доехали', 'всё', 'все', 'завершить поездку', 'поездку', 'закончить поездку', 'конец поездки')) {
-        setCompletedTrips((prev) => prev + 1);
-        setEarnings((p) => p + price);
-        setActiveOrderSync(null);
-        setStageSync('feed');
-        updateVoiceCtx();
-        addLog(`Поездка завершена (+${price} рублей)`);
-        playAssistantVoice(`Завершена. ${price} рублей.`, currentVoiceRef.current);
-        return true;
-      }
-      if (has('отмен', 'отказ', 'не надо', 'нет')) {
-        setActiveOrderSync(null);
-        setStageSync('feed');
-        updateVoiceCtx();
-        addLog('Поездка отменена');
-        playAssistantVoice('Поездка отменена.', currentVoiceRef.current);
-        return true;
-      }
-    }
-
-    // Глобальные команды
-    if (has('привет', 'здравствуй', 'хай', 'хелло', 'алло')) {
-      aiActiveRef.current = true;
-      setAiActive(true);
-      setIsOnline(true);
-      setIsFilterOpen(false);
-      updateVoiceCtx();
-      addLog('ИИ активирован');
-      return true;
-    }
-
+    if (has('привет', 'здравствуй', 'хай', 'алло')) { speakForOrder('Привет! Слушаю.', null); return true; }
     if (has('симуляц', 'запусти', 'запуск', 'старт симуляц', 'начать симуляц', 'включи симуляц')) {
-      aiActiveRef.current = true;
-      setAiActive(true);
-      setIsOnline(true);
-      setIsFilterOpen(false);
-      updateVoiceCtx();
-      addLog('ИИ активирован, симуляция запущена');
-      toggleSimulation();
+      const next = !simRunningRef.current;
+      setSimRunningSync(next);
+      if (next) {
+        setOrders([]); setSelectedOrderSync(null); setActiveOrderSync(null);
+        setStageSync('feed'); setShiftStartTime(Date.now());
+        setCompletedTrips(0); setEarnings(0); setAgreedPriceSync(350);
+        lastAnnouncedOrderRef.current = null;
+        addLog('Смена запускается');
+        setTimeout(() => { apiService.startCasePlayback('').catch((e) => { addLog(`Ошибка: ${e.message}`); setSimRunningSync(false); }); }, 200);
+      } else { void apiService.stopSimulation(); addLog('Смена остановлена'); }
       return true;
     }
-
-    if (has('останови симуляц', 'стоп симуляц', 'выключи симуляц', 'прекрати', 'закрой симуляц')) {
-      if (simRunningRef.current) toggleSimulation();
-      return true;
-    }
-
-    if (has('статус занят', 'стат занят', 'я занят', 'занят', 'не беру', 'отдыхаю')) {
-      setIsOnline(false);
-      setAiActive(false);
-      aiActiveRef.current = false;
-      updateVoiceCtx();
-      addLog('Статус: Занят');
-      playAssistantVoice('Понял, статус занят.', currentVoiceRef.current);
-      return true;
-    }
-
-    if (has('статус свободен', 'стат свободен', 'я свободен', 'свободен', 'готов', 'беру заказы', 'на линии')) {
-      setIsOnline(true);
-      setAiActive(true);
-      aiActiveRef.current = true;
-      updateVoiceCtx();
-      addLog('Статус: Свободен');
-      playAssistantVoice('Готов к работе.', currentVoiceRef.current);
-      return true;
-    }
-
-    if (has('статистик', 'стата', 'стат', 'итоги', 'сколько заработал', 'сколько заказов', 'результат смены', 'отчёт', 'отчет', 'статьи', 'мне нужна статистика', 'сколько я сделал', 'вызовов за сегодня')) {
+    if (has('статистик', 'стата', 'итоги', 'сколько заработал', 'сколько заказов')) {
       const elapsed = Math.floor((Date.now() - shiftStartTime) / 60000);
-      const hours = Math.floor(elapsed / 60);
-      const minutes = elapsed % 60;
-      const timeStr = hours > 0 ? `${hours} часов ${minutes} минут` : `${minutes} минут`;
-      addLog(`Статистика: ${completedTrips} заказов, ${earnings} рублей, ${timeStr}`);
-      playAssistantVoice(
-        `${completedTrips} заказов, ${earnings} рублей, ${timeStr}.`,
-        currentVoiceRef.current,
-      );
+      const timeText = elapsed > 0 ? `${elapsed} минут` : 'менее минуты';
+      addLog(`Статистика: ${completedTrips} заказов, ${earnings} рублей`);
+      speakForOrder(`${completedTrips} заказов, ${earnings} рублей, ${timeText}.`, null);
+      return true;
+    }
+    if (has('статус занят', 'я занят', 'занят', 'не беру', 'отдыхаю')) { setIsOnline(false); setAiActive(false); speakForOrder('Понял, статус занят.', null); return true; }
+    if (has('статус свободен', 'я свободен', 'свободен', 'готов', 'беру заказы', 'на линии')) { setIsOnline(true); setAiActive(true); speakForOrder('Готов к работе.', null); return true; }
+
+    if (active) {
+      if (stage === 'new_order' && has('начать', 'начинаем', 'старт', 'выезжаю', 'поехали')) { setStageSync('arriving'); speakForOrder('Едем к пассажиру.', active); return true; }
+      if (stage === 'arriving' && has('на месте', 'приехал', 'прибыл', 'доехал', 'тут', 'здесь')) { setStageSync('start_trip'); speakForOrder('На месте.', active); return true; }
+      if (stage === 'start_trip' && has('поехали', 'поех', 'начать поездку', 'старт')) { setStageSync('in_trip'); speakForOrder('Поездка начата.', active); return true; }
+      if (stage === 'in_trip' && has('завершить', 'закончи', 'конец', 'стоп', 'доехали', 'всё', 'все', 'поездку')) { completeActiveTrip(); return true; }
+      if (has('отмен', 'отказ', 'не надо', 'нет')) { setActiveOrderSync(null); setStageSync('feed'); speakForOrder('Заказ отменён.', active); return true; }
+    }
+
+    if (has('беру', 'берем', 'берём', 'приним', 'согласен', 'да', 'ага', 'угу', 'ок', 'ладно', 'поехали', 'взял', 'забираю')) {
+      if (active) { speakForOrder('Уже есть активный заказ.', null); return true; }
+      acceptOrder();
+      return true;
+    }
+    if (has('нет', 'неа', 'отказ', 'не надо', 'отклон', 'пропускаем', 'мимо', 'отмена', 'отмени', 'скип')) {
+      if (active) { setActiveOrderSync(null); setStageSync('feed'); speakForOrder('Заказ отменён.', active); }
+      else { rejectLastOrder(); }
       return true;
     }
 
-    if (has('котик', 'ты кот', 'ты же котик', 'мур', 'мяу', 'ты котик')) {
-      addLog('Муррр...');
-      playAssistantVoice('Мррррр... Мррррр...', currentVoiceRef.current);
+    const numMatch = text.match(/\d+/);
+    if (has('предложи', 'поставь', 'торг', 'ставк', 'свою цену') && numMatch) {
+      const bid = parseInt(numMatch[0], 10);
+      if (!target) speakForOrder('Нет заказа для ставки.', null);
+      else { if (active) setAgreedPriceSync(bid); speakForOrder(`Предлагаю ${bid} рублей.`, target, 'info', bid); }
+      return true;
+    }
+
+    if (has('позвон', 'набери', 'соедин', 'звонок')) { if (!target) speakForOrder('Нет заказа для звонка.', null); else speakForOrder(`Звоню ${target.client || 'клиенту'}.`, target); return true; }
+    if (has('навигатор', 'маршрут', 'покажи маршрут', 'где едем')) { if (!target) speakForOrder('Нет маршрута.', null); else speakForOrder(`Маршрут: ${target.fromAddr} — ${target.toAddr}.`, target); return true; }
+    if (has('повтори', 'еще раз', 'ещё раз', 'не расслышал', 'что сказал')) {
+      if (target?.voiceText) speakForOrder(target.voiceText, target, 'announce');
+      else if (target) speakForOrder(`Заказ: ${target.fromAddr} — ${target.toAddr}. Цена ${target.passengerPrice} рублей.`, target);
+      else speakForOrder('Нечего повторить.', null);
       return true;
     }
 
     return false;
   };
 
-  const onRecognized = useCallback((text: string) => voiceHandlerRef.current(text), []);
-
-  const onVoiceChanged = useCallback((newVoice: string) => {
-    currentVoiceRef.current = newVoice;
-    setCurrentVoice(newVoice);
-  }, []);
-
-  const voice = useVoice({ addLog, onRecognized, currentVoiceRef, onVoiceChanged });
-
   const actions = {
-    addUnwantedWord: (word: string) => {
-      const trimmed = word.trim().toLowerCase();
-      if (!trimmed) return;
-      setUnwantedWords((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
-    },
+    addUnwantedWord: (word: string) => { const n = word.trim().toLowerCase(); if (n) setUnwantedWords((prev) => (prev.includes(n) ? prev : [...prev, n])); },
     removeUnwantedWord: (word: string) => setUnwantedWords((prev) => prev.filter((w) => w !== word)),
     clearUnwantedWords: () => setUnwantedWords([]),
-
-    setBusy: () => {
-      setIsOnline(false);
-      aiActiveRef.current = false;
-      setAiActive(false);
-      updateVoiceCtx();
-      addLog('Статус: Занят. ИИ выключен');
-    },
-    setFree: () => {
-      setIsOnline(true);
-      updateVoiceCtx();
-    },
+    setBusy: () => { setIsOnline(false); aiActiveRef.current = false; setAiActive(false); },
+    setFree: () => setIsOnline(true),
     setActiveTab,
     openFilter: () => setIsFilterOpen(true),
     closeFilter: () => setIsFilterOpen(false),
-    setMinPrice,
-    setCustomMinPrice,
-    setMaxPickupKm,
-    setMaxTripKm,
-    setPriceStrategy,
-    setPriceCorrection,
-    activateAi: () => {
-      aiActiveRef.current = true;
-      setAiActive(true);
-      setIsOnline(true);
-      setIsFilterOpen(false);
-      updateVoiceCtx();
-      addLog('Режим ИИ активирован');
-    },
-    acceptOffer: (price: number) => {
-      if (activeOrderRef.current) {
-        setStageSync('new_order');
-        updateVoiceCtx();
-        addLog(`Заказ принят. Цена: ${price} рублей`, activeOrderRef.current.score);
-        playAssistantVoice(`Взял.`, currentVoiceRef.current);
-        setTimeout(() => actions.toggleMic(), 2000);
-      }
-    },
-    toggleCustomOffer: () => setShowCustomOfferInput((prev) => !prev),
+    setMinPrice, setCustomMinPrice, setMaxPickupKm, setMaxTripKm,
+    setPriceStrategy, setPriceCorrection,
+    activateAi: () => { aiActiveRef.current = true; setAiActive(true); setIsOnline(true); },
+    acceptOffer: (price: number) => { setAgreedPriceSync(price); acceptOrder(); },
+    toggleCustomOffer: () => setShowCustomOfferInput((p) => !p),
     setManualOfferPrice,
-    dismissAttention: () => {
-      setActiveOrderSync(null);
-      setStageSync('feed');
-      updateVoiceCtx();
-      addLog('Окно заказа закрыто');
-    },
-    cancelTrip: () => {
-      setActiveOrderSync(null);
-      setStageSync('feed');
-      updateVoiceCtx();
-    },
-    confirmArrived: () => {
-      setStageSync('start_trip');
-      updateVoiceCtx();
-      addLog('Нажато: Я на месте');
-      playAssistantVoice('На месте.', currentVoiceRef.current);
-    },
-    startTrip: () => {
-      playAssistantVoice('Поездка начата.', currentVoiceRef.current);
-      setStageSync('in_trip');
-      updateVoiceCtx();
-      addLog('Нажато: Начать поездку');
-
-      if (passengerNotifyTimerRef.current) window.clearTimeout(passengerNotifyTimerRef.current);
-      const tripMin = activeOrderRef.current?.tripTimeMin ?? 8;
-      const delayMs = Math.max(0, (tripMin - 3)) * 60000;
-      passengerNotifyTimerRef.current = window.setTimeout(() => {
-        addLog(`Пассажир ${activeOrderRef.current?.client ?? 'клиент'} уведомлён`);
-        playAssistantVoice('Пассажир уведомлён.', currentVoiceRef.current);
-      }, delayMs);
-    },
-    finishTrip: () => {
-      if (passengerNotifyTimerRef.current) {
-        window.clearTimeout(passengerNotifyTimerRef.current);
-        passengerNotifyTimerRef.current = null;
-      }
-      setCompletedTrips((prev) => prev + 1);
-      setEarnings((prev) => prev + agreedPriceRef.current);
-      setActiveOrderSync(null);
-      setStageSync('feed');
-      updateVoiceCtx();
-      addLog(`Поездка завершена (+${agreedPriceRef.current} рублей)`);
-      playAssistantVoice(`Завершена. ${agreedPriceRef.current} рублей.`, currentVoiceRef.current);
-    },
+    dismissAttention: () => { if (activeOrderRef.current) return; setSelectedOrderSync(null); setStageSync('feed'); },
+    cancelTrip: () => { if (!activeOrderRef.current) return; const o = activeOrderRef.current; setActiveOrderSync(null); setStageSync('feed'); speakForOrder('Заказ отменён.', o); },
+    confirmArrived: () => { const o = activeOrderRef.current; if (!o || screenStageRef.current !== 'arriving') return; setStageSync('start_trip'); speakForOrder('На месте.', o); },
+    startTrip: () => { const o = activeOrderRef.current; if (!o || screenStageRef.current !== 'start_trip') return; setStageSync('in_trip'); speakForOrder('Поездка начата.', o); },
+    finishTrip: () => { if (screenStageRef.current === 'in_trip') completeActiveTrip(); },
+    beginRoute: () => { const o = activeOrderRef.current; if (!o || screenStageRef.current !== 'new_order') return; setStageSync('arriving'); speakForOrder('Едем к пассажиру.', o); },
     openSimulator: () => setShowSimulator(true),
     closeSimulator: () => setShowSimulator(false),
-    triggerMockOrder: (order: FeedOrder) => {
-      setShowSimulator(false);
-      processIncomingOrder(order);
-    },
+    triggerMockOrder: (order: FeedOrder) => { setShowSimulator(false); processIncomingOrder(order); },
     toggleSocketSim: async () => {
       const next = !simRunningRef.current;
       setSimRunningSync(next);
       if (next) {
-        aiActiveRef.current = true;
-        setAiActive(true);
-        updateVoiceCtx();
-        setTimeout(() => {
-          apiService.startSimulation(1, 10000);
-        }, 200);
-      } else {
-        await apiService.stopSimulation();
-      }
+        aiActiveRef.current = true; setAiActive(true);
+        setOrders([]); setSelectedOrderSync(null); setActiveOrderSync(null);
+        setStageSync('feed'); setShiftStartTime(Date.now());
+        setCompletedTrips(0); setEarnings(0); setAgreedPriceSync(350);
+        lastAnnouncedOrderRef.current = null;
+        addLog('Смена запускается');
+        setTimeout(() => { apiService.startCasePlayback('').catch((e) => { addLog(`Ошибка: ${e.message}`); setSimRunningSync(false); }); }, 200);
+      } else { try { await apiService.stopSimulation(); addLog('Смена остановлена'); } catch {} }
     },
     toggleMic: voice.toggleMic,
     toggleVAD: () => setVadEnabled((prev) => !prev),
@@ -556,36 +323,13 @@ export function useDriverVM() {
 
   return {
     state: {
-      backendConnected,
-      isOnline,
-      aiActive,
-      isFilterOpen,
-      activeTab,
-      minPrice,
-      customMinPrice,
-      maxPickupKm,
-      maxTripKm,
-      priceStrategy,
-      priceCorrection,
-      unwantedWords,
-      orders,
-      screenStage,
-      activeOrder,
-      agreedPrice,
-      showCustomOfferInput,
-      manualOfferPrice,
-      earnings,
-      completedTrips,
-      showSimulator,
-      simRunning,
-      logs,
-      recording: voice.recording,
-      lastTranscript: voice.lastTranscript,
-      currentVoice,
-      vadListening: false,
-      vadVolume: 0,
-      vadEnabled,
-      isCommandMode,
+      backendConnected, isOnline, aiActive, isFilterOpen, activeTab,
+      minPrice, customMinPrice, maxPickupKm, maxTripKm, priceStrategy, priceCorrection,
+      unwantedWords, orders, selectedOrder, screenStage, activeOrder, agreedPrice,
+      showCustomOfferInput, manualOfferPrice, earnings, completedTrips,
+      showSimulator, simRunning, logs,
+      recording: voice.recording, lastTranscript: voice.lastTranscript,
+      currentVoice, vadListening: false, vadVolume: 0, vadEnabled, isCommandMode,
     },
     actions,
   };

@@ -2,7 +2,10 @@ export type Tab = 'all' | 'city' | 'courier' | 'corp';
 export type ScreenStage = 'feed' | 'new_order' | 'arriving' | 'start_trip' | 'in_trip';
 
 export interface FeedOrder {
-  id: number;
+  id: number | string;
+  sourceOrderId?: string;
+  decision?: string;
+  voiceText?: string | null;
   client: string;
   fromAddr: string;
   toAddr: string;
